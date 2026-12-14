@@ -24,6 +24,9 @@ services:
       DATABASE_URL: postgresql+psycopg://mabat:${DB_PASSWORD:-mabat}@db:5432/mabat
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
       MABAT_AUTO_SEED: ${MABAT_AUTO_SEED:-true}   # fake data on first start; set false in production
+      DATA_DIR: /data                             # uploaded files (operator photos)
+    volumes:
+      - appdata:/data
     depends_on:
       db:
         condition: service_healthy
@@ -39,3 +42,4 @@ services:
 
 volumes:
   dbdata:
+  appdata:

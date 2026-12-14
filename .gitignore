@@ -14,3 +14,7 @@ backups/
 
 # local sandbox certs
 *.crt
+
+# uploaded files in local dev
+backend/data/
+*.tsbuildinfo

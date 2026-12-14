@@ -24,6 +24,24 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const post = <T>(path: string, body?: unknown) =>
   api<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+export const patch = <T>(path: string, body: unknown) => api<T>(path, { method: "PATCH", body: JSON.stringify(body) });
+export const del = <T>(path: string) => api<T>(path, { method: "DELETE" });
+
+export async function upload<T>(path: string, file: File): Promise<T> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch(`/api${path}`, { method: "POST", body: fd, credentials: "same-origin" });
+  if (!res.ok) {
+    let detail: unknown = res.statusText;
+    try {
+      detail = (await res.json()).detail;
+    } catch {
+      /* not json */
+    }
+    throw new ApiError(res.status, detail);
+  }
+  return res.json();
+}
 
 // ---- types (mirror backend/app/schemas.py) ----
 export interface PersonBrief {
@@ -49,4 +67,99 @@ export interface Shift {
 export interface CurrentShifts {
   current: Shift[];
   next: Shift[];
+}
+
+// ---- descriptors ----
+export interface Row {
+  id: string;
+  is_active: boolean;
+}
+export interface Unit extends Row {
+  name: string;
+}
+export interface Site extends Row {
+  name: string;
+  unit_id: string;
+  unit_name: string;
+  grid_ref: string;
+}
+export interface EquipmentType extends Row {
+  name: string;
+}
+export interface Equipment extends Row {
+  type_id: string;
+  type_name: string;
+  serial_number: string;
+  grid_ref: string;
+  status: "up" | "down";
+  unit_id: string;
+  unit_name: string;
+  updated_at: string;
+}
+export interface Person extends Row {
+  category: "shift_operator" | "other";
+  full_name: string;
+  rank: string;
+  phone: string;
+  personal_number: string;
+  service: "regular" | "reserve";
+  red_phone: string | null;
+  photo_url: string | null;
+  username: string | null;
+  updated_at: string;
+}
+export interface Approver extends Row {
+  unit_id: string;
+  unit_name: string;
+  contact_id: string;
+  contact_name: string;
+  contact_rank: string;
+  contact_phone: string;
+  contact_red_phone: string | null;
+}
+export interface OutageType extends Row {
+  name: string;
+}
+export interface ApprovalRule extends Row {
+  trigger: "site" | "climbing" | "outage_type";
+  site_id: string | null;
+  outage_type_id: string | null;
+  approver_id: string;
+  site_name: string | null;
+  outage_type_name: string | null;
+  approver_label: string;
+}
+export interface ShiftScheme extends Row {
+  name: string;
+}
+export interface ShiftType extends Row {
+  scheme_id: string;
+  scheme_name: string;
+  name: string;
+  start_time: string; // "HH:MM:SS"
+  end_time: string;
+  sort_order: number;
+}
+export interface UserAdmin extends Row {
+  person_id: string;
+  person_name: string;
+  person_rank: string;
+  person_category: string;
+  username: string;
+  is_admin: boolean;
+  created_at: string;
+}
+export interface AuditEntry {
+  id: number;
+  action: "insert" | "update" | "delete" | "system";
+  changes: Record<string, unknown> | null;
+  message: string | null;
+  created_at: string;
+  user_name: string | null;
+  shift_label: string | null;
+  shift_starts_at: string | null;
+}
+export interface AuditHistory {
+  entries: AuditEntry[];
+  refs: Record<string, string>;
 }

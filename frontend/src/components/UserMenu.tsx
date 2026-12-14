@@ -1,5 +1,7 @@
 import { Avatar, Group, Menu, Text, UnstyledButton } from "@mantine/core";
-import { IconLogout, IconSwitchHorizontal } from "@tabler/icons-react";
+import { IconKey, IconLogout, IconSwitchHorizontal } from "@tabler/icons-react";
+import { useState } from "react";
+import { ChangePasswordModal } from "./ChangePasswordModal";
 import { useNavigate } from "react-router-dom";
 import { useLogout, useMe } from "../auth";
 import { he } from "../he";
@@ -16,12 +18,15 @@ export function UserMenu() {
   const { data: me } = useMe();
   const logout = useLogout();
   const navigate = useNavigate();
+  const [pwOpen, setPwOpen] = useState(false);
   if (!me) return null;
 
   const out = (switching: boolean) =>
     logout.mutate(undefined, { onSuccess: () => navigate("/login", { replace: true, state: { switching } }) });
 
   return (
+    <>
+    <ChangePasswordModal opened={pwOpen} onClose={() => setPwOpen(false)} />
     <Menu position="bottom-end" withArrow>
       <Menu.Target>
         <UnstyledButton>
@@ -45,10 +50,15 @@ export function UserMenu() {
         <Menu.Item leftSection={<IconSwitchHorizontal size={16} />} onClick={() => out(true)}>
           {he.topbar.switchUser}
         </Menu.Item>
+        <Menu.Item leftSection={<IconKey size={16} />} onClick={() => setPwOpen(true)}>
+          {he.users.changePassword}
+        </Menu.Item>
+        <Menu.Divider />
         <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={() => out(false)}>
           {he.topbar.logout}
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>
+    </>
   );
 }

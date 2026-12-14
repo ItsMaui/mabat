@@ -1,9 +1,11 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { RequireAuth } from "./auth";
 import { AppLayout } from "./components/AppLayout";
 import { LoginPage } from "./pages/LoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { DescriptorsPage } from "./pages/descriptors/DescriptorsPage";
+import { ApprovalRulesPage, RequireAdmin, ShiftSettingsPage, UsersPage } from "./pages/settings/SettingsPages";
 import { he } from "./he";
 
 export const NAV = [
@@ -28,10 +30,17 @@ export function App() {
           </RequireAuth>
         }
       >
-        {NAV.map((n) => (
+        {NAV.filter((n) => n.path !== "/descriptors").map((n) => (
           <Route key={n.path} path={n.path} element={<PlaceholderPage title={n.label} />} />
         ))}
-        <Route path="/settings/:section" element={<PlaceholderPage title={he.topbar.settings} />} />
+        <Route path="/descriptors/:kind?" element={<DescriptorsPage />} />
+        <Route path="/settings" element={<RequireAdmin><Outlet /></RequireAdmin>}>
+          <Route path="descriptors" element={<Navigate to="/descriptors" replace />} />
+          <Route path="approval-rules" element={<ApprovalRulesPage />} />
+          <Route path="shift-types" element={<ShiftSettingsPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="order-templates" element={<PlaceholderPage title={he.settings.orderTemplates} />} />
+        </Route>
         <Route path="/dashboard" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

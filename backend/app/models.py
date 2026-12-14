@@ -3,8 +3,8 @@ these classes only map existing tables. Add mappings as modules are built."""
 import uuid
 from datetime import datetime, time
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, SmallInteger, Text, Time
-from sqlalchemy.dialects.postgresql import ENUM, UUID
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, SmallInteger, Text, Time, text
+from sqlalchemy.dialects.postgresql import ENUM, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -18,7 +18,7 @@ ServiceType = ENUM("regular", "reserve", name="service_type", create_type=False)
 
 class Person(Base):
     __tablename__ = "people"
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()")
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     category: Mapped[str] = mapped_column(PersonCategory)
     full_name: Mapped[str] = mapped_column(Text)
     rank: Mapped[str] = mapped_column(Text)
@@ -28,33 +28,33 @@ class Person(Base):
     photo_url: Mapped[str | None] = mapped_column(Text)
     red_phone: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
 
 class User(Base):
     __tablename__ = "users"
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()")
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     person_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("people.id"), unique=True)
     username: Mapped[str] = mapped_column(Text, unique=True)
     password_hash: Mapped[str] = mapped_column(Text)
     is_admin: Mapped[bool] = mapped_column(Boolean, server_default="false")
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
     person: Mapped[Person] = relationship(lazy="joined")
 
 
 class ShiftScheme(Base):
     __tablename__ = "shift_schemes"
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()")
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     name: Mapped[str] = mapped_column(Text, unique=True)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
 
 
 class ShiftType(Base):
     __tablename__ = "shift_types"
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()")
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     scheme_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shift_schemes.id"))
     name: Mapped[str] = mapped_column(Text)
     start_time: Mapped[time] = mapped_column(Time)
@@ -75,10 +75,114 @@ class ShiftAssignment(Base):
 
 class Shift(Base):
     __tablename__ = "shifts"
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()")
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     shift_type_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shift_types.id"))
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     shift_type: Mapped[ShiftType] = relationship(lazy="joined")
     assignments: Mapped[list[ShiftAssignment]] = relationship(lazy="selectin", cascade="all, delete-orphan")
+
+
+# ---------------------------------------------------------------------------
+# Descriptors
+# ---------------------------------------------------------------------------
+EquipmentStatus = ENUM("up", "down", name="equipment_status", create_type=False)
+ApprovalTrigger = ENUM("site", "climbing", "outage_type", name="approval_trigger", create_type=False)
+
+
+def _pk() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+
+
+class Unit(Base):
+    __tablename__ = "units"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class Site(Base):
+    __tablename__ = "sites"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str] = mapped_column(Text)
+    unit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("units.id"))
+    grid_ref: Mapped[str] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    unit: Mapped[Unit] = relationship(lazy="joined")
+
+
+class EquipmentType(Base):
+    __tablename__ = "equipment_types"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+
+
+class Equipment(Base):
+    __tablename__ = "equipment"
+    id: Mapped[uuid.UUID] = _pk()
+    type_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("equipment_types.id"))
+    serial_number: Mapped[str] = mapped_column(Text)
+    grid_ref: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(EquipmentStatus, server_default="up")
+    unit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("units.id"))
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    type: Mapped[EquipmentType] = relationship(lazy="joined")
+    unit: Mapped[Unit] = relationship(lazy="joined")
+
+
+class Approver(Base):
+    __tablename__ = "approvers"
+    id: Mapped[uuid.UUID] = _pk()
+    unit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("units.id"))
+    contact_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("people.id"))
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    unit: Mapped[Unit] = relationship(lazy="joined")
+    contact: Mapped[Person] = relationship(lazy="joined")
+
+
+class OutageType(Base):
+    __tablename__ = "outage_types"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+
+
+class ApprovalRule(Base):
+    __tablename__ = "approval_rules"
+    id: Mapped[uuid.UUID] = _pk()
+    trigger: Mapped[str] = mapped_column(ApprovalTrigger)
+    site_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sites.id"))
+    outage_type_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("outage_types.id"))
+    approver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("approvers.id"))
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+
+    site: Mapped[Site | None] = relationship(lazy="joined")
+    outage_type: Mapped[OutageType | None] = relationship(lazy="joined")
+    approver: Mapped[Approver] = relationship(lazy="joined")
+
+
+AuditAction = ENUM("insert", "update", "delete", "system", name="audit_action", create_type=False)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    entity_type: Mapped[str] = mapped_column(Text)
+    entity_id: Mapped[str | None] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(AuditAction)
+    changes: Mapped[dict | None] = mapped_column(JSONB)
+    message: Mapped[str | None] = mapped_column(Text)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    shift_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

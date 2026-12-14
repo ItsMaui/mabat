@@ -36,6 +36,10 @@ This document is the single source of truth for building the system. Companion f
 - Writes go through the `AuditedSession` dependency, which sets `app.user_id` / `app.shift_id` on every transaction (`set_config(..., true)` = `SET LOCAL`) in an `after_begin` hook.
 - UI strings only in `frontend/src/he.ts`. Date/time only through `frontend/src/format.ts`.
 - Python `datetime` subtraction in the same zone is wall-clock; convert to UTC for real durations (DST).
+- API errors: `{"detail": {"code", "field"}}`; codes map to Hebrew in `he.ts → errors`. DB unique/FK/check violations are translated centrally (`app/errors.py`, constraint → field map).
+- Descriptor CRUD uses `app/crud.py: register_crud` (list/get/create/patch, no hard delete) on the backend and `components/entity/EntityPage` (list, search, filters, drawer with details + history tabs) on the frontend. New descriptor = one `register_crud` call + one `EntityConfig`.
+- Permissions (MVP): descriptors are editable by every user; settings (approval rules, shift types, users) are admin-only (`admin_write=True` / `require_admin`, `RequireAdmin` route guard).
+- Uploaded files (operator photos) live in `DATA_DIR` (docker volume `appdata`), served by `/api/files/photos/<name>` to logged-in users only. Max 2MB, JPG/PNG/WEBP checked by magic bytes.
 
 ---
 
@@ -246,7 +250,7 @@ Status: ✅ = done.
 
 1. ✅ **Scaffold** — Docker Compose, FastAPI, React+Vite, RTL base layout, auth (login, current user).
 2. ✅ **DB + seed** — apply schema; write `seed.py` generating fake units, people, sites, equipment, approvers, rules, shift types, a week of shifts.
-3. **Descriptors CRUD** — all lookup/descriptor screens + settings.
+3. ✅ **Descriptors CRUD** — all lookup/descriptor screens + settings.
 4. **Top bar + shifts (manual)** — current shift resolution, weekly board, constraints.
 5. **Works + approval engine** — form, auto-derived approvers, approval statuses, status flow.
 6. **Incidents.**

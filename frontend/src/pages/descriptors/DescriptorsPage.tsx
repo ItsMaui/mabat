@@ -1,0 +1,65 @@
+import { Stack, Tabs } from "@mantine/core";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { EntityPage } from "../../components/entity/EntityPage";
+import { he } from "../../he";
+import {
+  equipmentTypesConfig,
+  outageTypesConfig,
+  unitsConfig,
+  useApproversConfig,
+  useEquipmentConfig,
+  usePeopleConfig,
+  useSitesConfig,
+} from "./configs";
+
+// MVP (spec 4.9): every authenticated user may edit descriptors.
+const CAN_WRITE = true;
+
+const KINDS = [
+  { key: "people", label: he.descriptors.people },
+  { key: "sites", label: he.descriptors.sites },
+  { key: "equipment", label: he.descriptors.equipment },
+  { key: "approvers", label: he.descriptors.approvers },
+  { key: "units", label: he.descriptors.units },
+  { key: "equipment-types", label: he.descriptors.equipmentTypes },
+  { key: "outage-types", label: he.descriptors.outageTypes },
+] as const;
+
+const People = () => <EntityPage config={usePeopleConfig(CAN_WRITE)} />;
+const Sites = () => <EntityPage config={useSitesConfig(CAN_WRITE)} />;
+const Equipment = () => <EntityPage config={useEquipmentConfig(CAN_WRITE)} />;
+const Approvers = () => <EntityPage config={useApproversConfig(CAN_WRITE)} />;
+const Units = () => <EntityPage config={unitsConfig(CAN_WRITE)} />;
+const EquipmentTypes = () => <EntityPage config={equipmentTypesConfig(CAN_WRITE)} />;
+const OutageTypes = () => <EntityPage config={outageTypesConfig(CAN_WRITE)} />;
+
+const PAGES: Record<string, () => JSX.Element> = {
+  people: People,
+  sites: Sites,
+  equipment: Equipment,
+  approvers: Approvers,
+  units: Units,
+  "equipment-types": EquipmentTypes,
+  "outage-types": OutageTypes,
+};
+
+export function DescriptorsPage() {
+  const { kind } = useParams();
+  const navigate = useNavigate();
+  if (!kind || !PAGES[kind]) return <Navigate to="/descriptors/people" replace />;
+  const Page = PAGES[kind];
+  return (
+    <Stack>
+      <Tabs value={kind} onChange={(v) => v && navigate(`/descriptors/${v}`)} variant="outline">
+        <Tabs.List>
+          {KINDS.map((k) => (
+            <Tabs.Tab key={k.key} value={k.key}>
+              {k.label}
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+      </Tabs>
+      <Page key={kind} />
+    </Stack>
+  );
+}
