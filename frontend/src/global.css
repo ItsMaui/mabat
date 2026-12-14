@@ -1,0 +1,10 @@
+html,
+body {
+  margin: 0;
+}
+/* Digits in times/dates should not jitter as they tick */
+.tabular {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}

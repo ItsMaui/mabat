@@ -1,0 +1,276 @@
+# MABAT (מבט) — System Specification
+
+> Control, management & organization system for the Northern Command Comms/IT Operations Center
+> (חמ"ל תקשוב, מתקא"פ צפון).
+> Tagline in UI: **מבט** — "בקרה · ניהול · ארגון | חמ"ל תקשוב צפון"
+
+This document is the single source of truth for building the system. Companion file: `db/schema.sql` (PostgreSQL schema, v1.1). See `README.md` for running the project.
+
+---
+
+## 0. Hard Constraints (read first)
+
+1. **Classification.** Real data (site names, coordinates, outages, people) is classified. Development happens on an open network with **fake seed data only**. The production DB lives only on the IDF network. Never commit real data, never call external services/CDNs from production code.
+2. **Offline-first deployment.** Assume the production network has **no internet**. All assets (fonts, icons, logos, JS libs) must be bundled locally. No Google Fonts, no CDN, no external APIs.
+3. **Hebrew + RTL.** Entire UI is Hebrew, `dir="rtl"`. Use RTL-aware layout (logical CSS properties: `margin-inline-start`, etc.). Dates `DD/MM/YYYY`, times 24h `HH:MM`, timezone `Asia/Jerusalem`.
+4. **Everything is audited.** Every create/update/delete on every entity must be recorded in `audit_log` with user, shift and timestamp. Implemented at the DB layer (triggers) — do not rely on per-endpoint logging.
+5. **Code language.** Code, identifiers, DB columns, comments: English. UI strings: Hebrew (keep them in a single `he.json` / constants file).
+
+---
+
+## 1. Stack (confirmed)
+
+| Layer | Choice | Why |
+|---|---|---|
+| DB | PostgreSQL 16 | Schema ready; triggers for audit |
+| Backend | Python 3.12 + FastAPI + SQLAlchemy 2 + Alembic | Phase 2 needs `python-pptx` (daily order) and `OR-Tools` (shift scheduler) |
+| Frontend | React 18 + Vite + TypeScript + TanStack Query + React Router | Simple, bundles fully offline |
+| UI | Mantine 7 (native RTL via `DirectionProvider`), Tabler icons, Heebo font from `@fontsource` (bundled) | No Tailwind — Mantine covers styling; CSS modules for the rest |
+| Auth | Personal user per person, username + password (bcrypt), JWT in httpOnly cookie | Must work offline, no SSO dependency |
+| PDF export | Browser print CSS first (no system deps); WeasyPrint only if needed | |
+| Deploy | Docker Compose (db + api + web/nginx) | Easy to move into closed network (`docker save`/`load`) |
+
+**Conventions**
+- `db/schema.sql` is the readable DDL reference; migration `0001` applies it verbatim. Later DB changes = new Alembic migration **and** update `schema.sql`.
+- ORM classes in `backend/app/models.py` only *map* tables; they never create them.
+- Writes go through the `AuditedSession` dependency, which sets `app.user_id` / `app.shift_id` on every transaction (`set_config(..., true)` = `SET LOCAL`) in an `after_begin` hook.
+- UI strings only in `frontend/src/he.ts`. Date/time only through `frontend/src/format.ts`.
+- Python `datetime` subtraction in the same zone is wall-clock; convert to UTC for real durations (DST).
+
+---
+
+## 2. Global UI
+
+### 2.1 Top bar (sticky, every page)
+- System logo + name **מבט** + tagline
+- Logos: תקשוב פצ"ן, מתקא"פ צפון, פצ"ן (placeholders in `/assets/logos/`, swap later)
+- Live date + time (updates every second)
+- Current shift name + current shift operators (names). Several shifts can be active at once (overlapping schemes) — show all.
+- User menu: **switch user** (החלף משתמש) and logout, available from every screen — used at shift change
+- Settings menu (admin): manage all descriptors, approval rules, shift types, order templates, users
+
+### 2.2 Navigation
+Dashboard · עבודות · תקלות · פקודות · משמרות · חפיפה · מתארים · יומן עדכונים
+
+---
+
+## 3. Descriptors (מתארים) — the data foundation
+
+All descriptors (all have `is_active`): list view with search/filter, create, edit, deactivate (soft delete), per-record history tab (from `audit_log`).
+
+### 3.1 People (מתאר אנשים)
+Single table `people`, field `category`:
+
+| Field | Shift operator (סמב"צ) | Other |
+|---|---|---|
+| Full name | ✓ | ✓ |
+| Rank | ✓ | ✓ |
+| Phone | ✓ | ✓ |
+| Personal number (מ.א) — unique | ✓ | ✓ |
+| Regular / Reserve (סדיר / מילואים) | ✓ | ✓ |
+| Photo | ✓ | ✗ |
+| Red phone (טלפון אדום) | ✗ | ✓ |
+
+Form shows/hides fields by category. DB enforces with CHECK constraints.
+Category is also enforced by triggers: only `shift_operator` can be assigned to shifts; an approver's contact must be `other`.
+Photos are stored on a local volume served by the app (never external URLs).
+
+### 3.2 Units (יחידות)
+Lookup table shared by sites, equipment and approvers.
+
+### 3.3 Communication sites (מתאר אתרי קשר)
+Name, responsible unit, grid reference (נ.צ, stored as text in MVP).
+
+### 3.4 Equipment (מתאר כלים)
+Type (lookup), equipment number, grid reference, status (`up` / `down` — למעלה / למטה), responsible unit.
+
+### 3.5 Approvers (גורמים מאשרים)
+Unit name + contact person (FK to `people`, category `other`).
+
+### 3.6 Outage types (סוגי השבתה)
+Lookup table used by works.
+
+### 3.7 Approval rules (חוקי אישור)
+Each rule: `trigger` → value → approver to add.
+
+| trigger | value | effect |
+|---|---|---|
+| `site` | a specific site | adds approver when that site is in the work |
+| `climbing` | — | adds approver when any site in the work has climbing (e.g. ק. אג"ם) |
+| `outage_type` | a specific outage type | adds approver when that outage is in the work |
+
+Managed in settings. No code changes needed when rules change.
+
+### 3.8 Phase 2 descriptors
+חבילות סופרנובה, אמצעי יוקרה, map views for sites/equipment. Not in MVP.
+
+---
+
+## 4. Modules
+
+### 4.1 Works & Activities (עבודות ופעילויות) — MVP
+
+**Create/edit form:**
+- Sites — multi-select
+- Purpose — short text
+- Hours — from/to, 24h
+- Dates — date range
+- Hours are a daily window; `time_to <= time_from` means it crosses midnight
+- Per selected site: climbing yes/no; if yes → height in meters (required, > 0)
+- Outages — multi-select of outage types; per outage a from/to **date+time** (`starts_at`/`ends_at`, inside the work's dates)
+- Executor — select from people
+- Approvers — **auto-derived, read-only**: union of all matching approval rules (sites + climbing + outages), de-duplicated. Recomputed on every save. (`work_required_approvers` view → sync into `work_approvals`.)
+
+**Approval tracking:** each approver row has status `pending` / `approved` / `rejected`, who updated it, when, optional note.
+
+**Work status flow:**
+`draft` → `pending_approval` → `approved` → `in_progress` → `done` | `cancelled`
+- Auto-move to `approved` when all approvers are `approved`.
+- Any `rejected` blocks approval (stays `pending_approval`, flagged).
+- Editing sites/climbing/outages on a pending work resyncs approvers (keep existing statuses for approvers that remain).
+
+**List view:** filter by date range, site, status, executor. Highlight works for today/tomorrow.
+
+### 4.2 Incidents (תקלות) — MVP
+- Fields: site and/or equipment (at least one), description, opened at (default now). **No severity.**
+- Status: `open` → `in_progress` → `waiting_external` → `closed` (closed_at set on close).
+- Updates thread per incident (free text, author, time).
+- List: default shows non-closed; filters by status, site, equipment, date.
+
+### 4.3 Orders (פקודות) — MVP
+- List of orders.
+- Create from a template (MVP: one template). Templates are JSON field definitions (`order_templates.schema`), orders store values (`orders.content`).
+- Export to PDF (RTL, print-ready).
+- Phase 2: multiple templates.
+
+### 4.4 Shifts (משמרות) — MVP manual
+- Shift types belong to a **shift scheme** (תצורת משמרות). Seeded schemes:
+
+  | Scheme | Shifts |
+  |---|---|
+  | 8-8-8 | בוקר 08:00–16:00 · צהריים 16:00–00:00 · לילה 00:00–08:00 |
+  | 12-12 | בוקר 08:00–20:00 · לילה 20:00–08:00 |
+  | 12-8-8 | בוקר 09:00–17:00 · צהריים 13:00–21:00 · לילה 21:00–09:00 (**overlap** 13:00–17:00) |
+- Shift types configurable (name, start time, end time; may cross midnight).
+- Concrete shift times are built from Asia/Jerusalem wall-clock times, so DST nights are 1h shorter/longer.
+- Overlaps are allowed: "current shift" may be several shifts. For the audit stamp, a user's shift is the active shift they are assigned to, otherwise the most recently started active shift.
+- Weekly board: rows = days, columns = shift types; assign one or more **shift operators only** per shift.
+- Constraint submission: per person, date-time range + reason.
+- Current shift is derived from `now()` and shown in top bar.
+- Phase 2: rule set (min rest, max nights, etc.) + automatic optimal weekly schedule (OR-Tools CP-SAT) respecting constraints.
+
+### 4.5 Handover Report (דו"ח חפיפה) — MVP, key feature
+
+**Timeline (per outgoing shift):**
+
+| When | What |
+|---|---|
+| `ends_at − 30 min` | Draft generated (status `pending`); outgoing shift writes free-text notes |
+| `ends_at` | System locks (read-only except the handover screen) |
+| incoming signs | status `completed`, lock released |
+| `ends_at + 60 min` (grace) | not signed → status `skipped`, lock released, system `audit_log` entry |
+
+The incoming shift of a handover is the shift starting at the outgoing `ends_at`, or, with overlapping schemes, the shift that is already active then (e.g. 12-8-8: morning ends 17:00 → handover to noon).
+
+**Generation:** snapshot into `handover_items`:
+- Incidents opened / closed / still open during the shift
+- Works done, pending approval, or scheduled for the next shift
+- Active outages
+- Equipment that changed status
+- Free-text notes from the outgoing shift
+
+Each item stores a frozen `summary` text + a link (`entity_type`, `entity_id`) to the live record, and `is_open`.
+
+**Incoming shift onboarding checklist:**
+- Every item has an "עברתי" checkbox (acknowledged by, at).
+- Sign/complete button enabled only when all open items are acknowledged.
+
+**System lock:**
+- From the outgoing shift's end until the handover is completed, the whole system is **read-only** — only the handover screen is writable. Login / logout / switch user always work.
+- Enforce in API middleware (system is locked iff the `system_lock` view returns a row), not only in UI.
+- **Grace period: 60 minutes.** If not completed by then → lock releases, handover status = `skipped`, and a system entry is written to `audit_log`: "לא בוצעה חפיפה" + shift + operators. Needs a scheduler job (e.g. APScheduler) running every minute (also generates the drafts).
+
+**History:** from any shift, view the handover reports of the last 2 shifts.
+
+### 4.6 Audit Log (יומן עדכונים) — MVP
+- DB trigger on every business table writes to `audit_log`: entity type, entity id, action, changed fields `{field: {old, new}}`, user, shift, timestamp.
+- Backend must set per transaction: `SET LOCAL app.user_id = ...; SET LOCAL app.shift_id = ...;`
+- UI: history tab on every entity page + central log screen with filters (entity type, user, shift, date range). Show field names in Hebrew via a mapping.
+- Audit log is append-only. No update/delete endpoints.
+- `users.password_hash` is never copied into the log; a password change is recorded as `{"password_hash": {"old": "[REDACTED]", "new": "[REDACTED]"}}`.
+
+### 4.7 Dashboard — MVP
+Cards/widgets:
+- Open incidents (count + list)
+- Works today and tomorrow
+- Works waiting for approvals
+- Active outages now
+- Equipment currently `down`
+- Current and next shift (with operator photos)
+- Last handover status (completed / skipped)
+
+Auto-refresh (polling every 30–60s is fine for MVP).
+
+### 4.8 Daily Order → PowerPoint — Phase 2
+Aggregate all system data into a formatted `.pptx` from a fixed template (`python-pptx`), RTL Hebrew.
+
+### 4.9 Roles & permissions — Phase 2
+View / edit / approve / admin. MVP: authenticated users can do everything; `is_admin` for settings.
+
+---
+
+## 5. Data Model Summary
+
+See `db/schema.sql` for full DDL. Tables:
+
+```
+people, users, units, sites, equipment_types, equipment,
+approvers, outage_types, approval_rules,
+shift_schemes, shift_types, shifts, shift_assignments, shift_constraints,
+works, work_sites, work_outages, work_approvals,
+incidents, incident_updates,
+order_templates, orders,
+handovers, handover_items,
+audit_log
+Views: work_required_approvers, system_lock
+Functions: audit_trigger(), touch_updated_at(), check_person_category()
+```
+
+Alembic migration `0001` applies `db/schema.sql` (triggers/views included) as raw SQL.
+
+---
+
+## 6. Build Order
+
+Status: ✅ = done.
+
+1. ✅ **Scaffold** — Docker Compose, FastAPI, React+Vite, RTL base layout, auth (login, current user).
+2. ✅ **DB + seed** — apply schema; write `seed.py` generating fake units, people, sites, equipment, approvers, rules, shift types, a week of shifts.
+3. **Descriptors CRUD** — all lookup/descriptor screens + settings.
+4. **Top bar + shifts (manual)** — current shift resolution, weekly board, constraints.
+5. **Works + approval engine** — form, auto-derived approvers, approval statuses, status flow.
+6. **Incidents.**
+7. **Handover + lock** — generation job, checklist, middleware lock, skip job, last-2 history.
+8. **Audit log UI** — entity history tabs + central screen.
+9. **Dashboard.**
+10. **Orders** — template, form, PDF export.
+
+Each step: working end-to-end before moving on.
+
+---
+
+## 7. MVP Done Criteria
+
+The operations center uses מבט for a full week for works, incidents, shifts and handovers **without falling back to Excel/WhatsApp**.
+
+---
+
+## 8. Open Decisions
+
+- [x] **Auth model:** personal user per person; switch user from any screen.
+- [x] **Stack confirmation** (section 1).
+- [x] **Shift types:** three schemes (section 4.4).
+- [x] **Handover grace period:** 60 min; draft 30 min before shift end.
+- [ ] **Order template:** exact fields.
+- [ ] **Grid reference format** (needed for phase 2 maps).
+- [ ] **Deployment target** on the IDF network: OS, Docker availability, who approves (אבט"מ).

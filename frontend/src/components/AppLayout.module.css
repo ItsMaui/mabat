@@ -1,0 +1,21 @@
+.top {
+  border-block-end: 1px solid var(--mantine-color-gray-3);
+}
+.nav {
+  overflow-x: auto;
+}
+.link {
+  padding-block: 8px;
+  padding-inline: 14px;
+  border-radius: var(--mantine-radius-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--mantine-color-gray-7);
+}
+.link:hover {
+  background: var(--mantine-color-gray-1);
+}
+.link:global(.active) {
+  background: var(--mantine-color-cyan-light);
+  color: var(--mantine-color-cyan-8);
+}

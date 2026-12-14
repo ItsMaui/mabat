@@ -1,0 +1,84 @@
+# מבט (MABAT)
+
+מערכת בקרה, ניהול וארגון לחמ"ל תקשוב צפון. האפיון המלא נמצא ב־[`CLAUDE.md`](CLAUDE.md).
+
+> ⚠️ **נתוני דמה בלבד.** אסור להכניס לריפו הזה נתונים אמיתיים (שמות אתרים, נ.צ, אנשים, השבתות).
+
+## הרצה מקומית (Docker), הדרך המומלצת
+
+צריך [Docker Desktop](https://www.docker.com/products/docker-desktop/) מותקן ופועל.
+
+```bash
+git clone <repo-url> mabat
+cd mabat
+docker compose up -d --build
+```
+
+אחרי דקה בערך פותחים בדפדפן: **http://localhost:8080**
+
+בהרצה הראשונה המערכת יוצרת נתוני דמה באופן אוטומטי.
+
+| משתמש | סיסמה | הערה |
+|---|---|---|
+| `admin` | `mabat123` | מנהל מערכת (רואה את תפריט ההגדרות) |
+| `noa`, `itay`, `maya`, `yonatan`, `shira`, `omer`, `tamar`, `uri`, `lior`, `roni`, `hila`, `daniel` | `mabat123` | סמב"צים |
+
+### עדכון לגרסה החדשה
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+### איפוס נתוני הדמה
+
+```bash
+docker compose exec api python -m app.seed --reset
+```
+
+### מחיקה מלאה (כולל בסיס הנתונים)
+
+```bash
+docker compose down -v
+```
+
+## פיתוח בלי Docker
+
+צריך Python 3.12 ומעלה, Node 22 ו־PostgreSQL 16 שרץ מקומית, עם משתמש ובסיס נתונים בשם `mabat` (סיסמה `mabat`).
+
+```bash
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt pytest
+alembic upgrade head
+python -m app.seed
+uvicorn app.main:app --reload
+```
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+ממשק המשתמש עולה ב־http://localhost:5173 ומעביר את `/api` ל־backend בפורט 8000. תיעוד ה־API זמין ב־`/api/docs`.
+
+בדיקות: מתוך `backend/` מריצים `pytest` (הבדיקות לא משנות את בסיס הנתונים).
+
+## מבנה
+
+```
+db/schema.sql        DDL מלא (טבלאות, views, טריגרים): מקור האמת לסכמה
+backend/             FastAPI + SQLAlchemy + Alembic
+  app/api/           endpoints
+  app/seed.py        יצירת נתוני דמה
+  tests/
+frontend/            React + Vite + Mantine (RTL)
+  src/he.ts          כל המחרוזות בעברית
+  public/assets/logos/  לוגואים זמניים, להחליף בקבצים האמיתיים
+docker-compose.yml
+```
+
+## העברה לרשת סגורה
+
+כל הנכסים (פונטים, אייקונים, ספריות) נארזים בתוך הבנייה, ואין קריאות ל־CDN או לאינטרנט. כדי להעביר את המערכת בונים את האימג'ים ברשת הפתוחה, שומרים אותם עם `docker save` וטוענים ברשת הסגורה עם `docker load`. ברשת הסגורה מגדירים `MABAT_AUTO_SEED=false` ו־`JWT_SECRET` חזק בקובץ `.env`.

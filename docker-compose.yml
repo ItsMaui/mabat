@@ -1,0 +1,41 @@
+# MABAT — local / dev stack. Open http://localhost:8080
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: mabat
+      POSTGRES_USER: mabat
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-mabat}
+      TZ: Asia/Jerusalem
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mabat -d mabat"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://mabat:${DB_PASSWORD:-mabat}@db:5432/mabat
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      MABAT_AUTO_SEED: ${MABAT_AUTO_SEED:-true}   # fake data on first start; set false in production
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  dbdata:
