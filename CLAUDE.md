@@ -36,7 +36,7 @@ This document is the single source of truth for building the system. Companion f
 - Writes go through the `AuditedSession` dependency, which sets `app.user_id` / `app.shift_id` on every transaction (`set_config(..., true)` = `SET LOCAL`) in an `after_begin` hook.
 - UI strings only in `frontend/src/he.ts`. Date/time only through `frontend/src/format.ts`.
 - Python `datetime` subtraction in the same zone is wall-clock; convert to UTC for real durations (DST).
-- API errors: `{"detail": {"code", "field"}}`; codes map to Hebrew in `he.ts → errors`. DB unique/FK/check violations are translated centrally (`app/errors.py`, constraint → field map).
+- API errors: `{"detail": {"code", "field", "params"?}}` (`params` fill `{name}`-style placeholders); codes map to Hebrew in `he.ts → errors`. DB unique/FK/check violations are translated centrally (`app/errors.py`, constraint → field map).
 - Descriptor CRUD uses `app/crud.py: register_crud` (list/get/create/patch, no hard delete) on the backend and `components/entity/EntityPage` (list, search, filters, drawer with details + history tabs) on the frontend. New descriptor = one `register_crud` call + one `EntityConfig`.
 - Permissions (MVP): descriptors are editable by every user; settings (approval rules, shift types, users) are admin-only (`admin_write=True` / `require_admin`, `RequireAdmin` route guard).
 - Uploaded files (operator photos) live in `DATA_DIR` (docker volume `appdata`), served by `/api/files/photos/<name>` to logged-in users only. Max 2MB, JPG/PNG/WEBP checked by magic bytes.
@@ -158,8 +158,12 @@ Managed in settings. No code changes needed when rules change.
 - Shift types configurable (name, start time, end time; may cross midnight).
 - Concrete shift times are built from Asia/Jerusalem wall-clock times, so DST nights are 1h shorter/longer.
 - Overlaps are allowed: "current shift" may be several shifts. For the audit stamp, a user's shift is the active shift they are assigned to, otherwise the most recently started active shift.
-- Weekly board: rows = days, columns = shift types; assign one or more **shift operators only** per shift.
-- Constraint submission: per person, date-time range + reason.
+- Weekly board (Sunday–Saturday): rows = days, columns = the shift types used that week; assign one or more **shift operators only** per shift. A shift's row is the Israel date of its start.
+- A scheme's `is_active` means "available"; which scheme a week uses is decided by the shifts generated for it. Generating creates the missing shifts for a date range from one scheme, skips existing ones, and refuses days where it would overlap shifts of a **different** scheme.
+- An empty shift (no operators, no handover) can be deleted; otherwise it stays.
+- Assignment rules: an operator cannot be on two overlapping shifts (blocked, e.g. 12-8-8 morning + noon). An overlapping constraint is a **warning** only (shown on the board and in the picker).
+- Constraint submission: per person (operators only), date-time range + reason; editable and deletable. The UI sends naive `YYYY-MM-DDTHH:MM`, which the server reads as Israel time.
+- Weekly load panel: shifts and hours per operator.
 - Current shift is derived from `now()` and shown in top bar.
 - Phase 2: rule set (min rest, max nights, etc.) + automatic optimal weekly schedule (OR-Tools CP-SAT) respecting constraints.
 
@@ -251,7 +255,7 @@ Status: ✅ = done.
 1. ✅ **Scaffold** — Docker Compose, FastAPI, React+Vite, RTL base layout, auth (login, current user).
 2. ✅ **DB + seed** — apply schema; write `seed.py` generating fake units, people, sites, equipment, approvers, rules, shift types, a week of shifts.
 3. ✅ **Descriptors CRUD** — all lookup/descriptor screens + settings.
-4. **Top bar + shifts (manual)** — current shift resolution, weekly board, constraints.
+4. ✅ **Top bar + shifts (manual)** — current shift resolution, weekly board, constraints.
 5. **Works + approval engine** — form, auto-derived approvers, approval statuses, status flow.
 6. **Incidents.**
 7. **Handover + lock** — generation job, checklist, middleware lock, skip job, last-2 history.

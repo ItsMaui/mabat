@@ -5,6 +5,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { DescriptorsPage } from "./pages/descriptors/DescriptorsPage";
+import { ShiftsPage } from "./pages/shifts/ShiftsPage";
 import { ApprovalRulesPage, RequireAdmin, ShiftSettingsPage, UsersPage } from "./pages/settings/SettingsPages";
 import { he } from "./he";
 
@@ -30,10 +31,11 @@ export function App() {
           </RequireAuth>
         }
       >
-        {NAV.filter((n) => n.path !== "/descriptors").map((n) => (
+        {NAV.filter((n) => n.path !== "/descriptors" && n.path !== "/shifts").map((n) => (
           <Route key={n.path} path={n.path} element={<PlaceholderPage title={n.label} />} />
         ))}
         <Route path="/descriptors/:kind?" element={<DescriptorsPage />} />
+        <Route path="/shifts" element={<ShiftsPage />} />
         <Route path="/settings" element={<RequireAdmin><Outlet /></RequireAdmin>}>
           <Route path="descriptors" element={<Navigate to="/descriptors" replace />} />
           <Route path="approval-rules" element={<ApprovalRulesPage />} />

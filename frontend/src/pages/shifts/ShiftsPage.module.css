@@ -1,0 +1,30 @@
+.board td {
+  vertical-align: top;
+}
+.cell {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+}
+.cell:hover {
+  background: var(--mantine-color-gray-0);
+}
+.today td:first-child {
+  border-inline-start: 4px solid var(--mantine-color-cyan-6);
+}
+.now {
+  background: var(--mantine-color-cyan-light);
+}
+.past {
+  opacity: 0.6;
+}
+.empty {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--mantine-color-gray-0),
+    var(--mantine-color-gray-0) 6px,
+    var(--mantine-color-gray-1) 6px,
+    var(--mantine-color-gray-1) 12px
+  );
+}

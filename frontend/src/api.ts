@@ -163,3 +163,38 @@ export interface AuditHistory {
   entries: AuditEntry[];
   refs: Record<string, string>;
 }
+
+// ---- shift board ----
+export interface Constraint {
+  id: string;
+  person_id: string;
+  person_name: string;
+  starts_at: string;
+  ends_at: string;
+  reason: string | null;
+}
+export interface BoardColumn {
+  shift_type_id: string;
+  name: string;
+  scheme_name: string;
+  start_time: string;
+  end_time: string;
+}
+export interface BoardShift {
+  id: string;
+  day: string;
+  shift_type_id: string;
+  starts_at: string;
+  ends_at: string;
+  operators: PersonBrief[];
+  constraint_conflicts: Constraint[];
+  has_handover: boolean;
+}
+export interface Board {
+  week_start: string;
+  days: string[];
+  columns: BoardColumn[];
+  shifts: BoardShift[];
+  constraints: Constraint[];
+  missing_days: string[];
+}

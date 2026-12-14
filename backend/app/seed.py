@@ -51,7 +51,7 @@ SCHEMES = {
     "12-12": [("בוקר", time(8), time(20)), ("לילה", time(20), time(8))],
     "12-8-8": [("בוקר", time(9), time(17)), ("צהריים", time(13), time(21)), ("לילה", time(21), time(9))],
 }
-ACTIVE_SCHEME = "8-8-8"
+ACTIVE_SCHEME = "8-8-8"  # the seeded weeks use this one; all schemes are available
 
 
 def fake_grid_ref() -> str:
@@ -128,8 +128,7 @@ def seed(session: Session) -> None:
     # --- shift schemes / types -------------------------------------------
     active_types = []
     for scheme, types in SCHEMES.items():
-        sid = ins(session, "INSERT INTO shift_schemes (name, is_active) VALUES (:n, :a)",
-                  n=scheme, a=scheme == ACTIVE_SCHEME)
+        sid = ins(session, "INSERT INTO shift_schemes (name) VALUES (:n)", n=scheme)
         for order, (name, start, end) in enumerate(types):
             tid = ins(session, """INSERT INTO shift_types (scheme_id, name, start_time, end_time, sort_order)
                                   VALUES (:s, :n, :st, :en, :o)""", s=sid, n=name, st=start, en=end, o=order)

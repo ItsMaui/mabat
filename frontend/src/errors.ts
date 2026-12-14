@@ -16,7 +16,10 @@ export function describeError(err: unknown): FieldError {
       return { field: loc.length > 1 ? String(loc[loc.length - 1]) : null, message: he.errors.validation };
     }
     if (d && typeof d === "object" && "code" in d && d.code) {
-      return { field: d.field ?? null, message: he.errors[d.code] ?? he.errors.unknown };
+      const params = (d as { params?: Record<string, string> }).params ?? {};
+      const template = he.errors[d.code] ?? he.errors.unknown;
+      const message = template.replace(/\{(\w+)\}/g, (_, k: string) => params[k] ?? "");
+      return { field: d.field ?? null, message };
     }
     if (err.status >= 500) return { field: null, message: he.common.serverError };
   }

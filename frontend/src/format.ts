@@ -15,3 +15,35 @@ export const fmtTime = (d: Date | string) => timeFmt.format(toDate(d)); // 08:00
 export const fmtTimeSec = (d: Date | string) => secFmt.format(toDate(d)); // 08:00:05
 export const fmtDateTime = (d: Date | string) => `${fmtDate(d)} ${fmtTime(d)}`;
 export const fmtWeekday = (d: Date | string) => weekdayFmt.format(toDate(d)); // יום שני
+
+const partsFmt = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+/** Israel wall-clock parts of an instant: { date: "YYYY-MM-DD", time: "HH:MM" }. */
+export function localParts(d: Date | string): { date: string; time: string } {
+  const p = Object.fromEntries(partsFmt.formatToParts(toDate(d)).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+
+/** "YYYY-MM-DD" of a calendar day picked in a date picker (browser-local Date). */
+export const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Calendar Date (browser-local midnight) for "YYYY-MM-DD", for date pickers. */
+export const dayToDate = (s: string) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+export const addDays = (s: string, n: number) => {
+  const d = dayToDate(s);
+  d.setDate(d.getDate() + n); // calendar arithmetic, DST-safe
+  return isoDay(d);
+};
+
+/** "DD/MM" from "YYYY-MM-DD" */
+export const fmtDayShort = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
+export const fmtDay = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+const dayWeekdayFmt = new Intl.DateTimeFormat("he-IL", { weekday: "long", timeZone: "UTC" });
+export const fmtDayWeekday = (s: string) => dayWeekdayFmt.format(new Date(`${s}T12:00:00Z`));

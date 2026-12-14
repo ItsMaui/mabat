@@ -20,8 +20,12 @@ CONSTRAINT_FIELDS = {
 }
 
 
-def api_error(status: int, code: str, field: str | None = None) -> HTTPException:
-    return HTTPException(status, {"code": code, "field": field})
+def api_error(status: int, code: str, field: str | None = None, **params: str) -> HTTPException:
+    """`params` are interpolated into the Hebrew message by the frontend ({name} etc.)."""
+    detail: dict = {"code": code, "field": field}
+    if params:
+        detail["params"] = params
+    return HTTPException(status, detail)
 
 
 def _diag(exc: DBAPIError) -> tuple[str | None, str | None]:

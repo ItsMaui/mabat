@@ -186,3 +186,24 @@ class AuditLog(Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     shift_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ShiftConstraint(Base):
+    __tablename__ = "shift_constraints"
+    id: Mapped[uuid.UUID] = _pk()
+    person_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("people.id"))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    person: Mapped[Person] = relationship(lazy="joined")
+
+
+class Handover(Base):
+    __tablename__ = "handovers"
+    id: Mapped[uuid.UUID] = _pk()
+    outgoing_shift_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shifts.id"))
+    incoming_shift_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shifts.id"))
+    status: Mapped[str] = mapped_column(ENUM("pending", "completed", "skipped", name="handover_status",
+                                             create_type=False), server_default="pending")

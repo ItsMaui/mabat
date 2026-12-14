@@ -3,6 +3,8 @@ import "@fontsource/heebo/500.css";
 import "@fontsource/heebo/700.css";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
+import "@mantine/dates/styles.css";
+import "dayjs/locale/he";
 import "./global.css";
 
 import React from "react";
