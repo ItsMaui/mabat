@@ -11,3 +11,6 @@ venv/
 *.dump
 *.sql.gz
 backups/
+
+# local sandbox certs
+*.crt

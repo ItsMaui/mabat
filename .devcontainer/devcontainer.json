@@ -1,0 +1,18 @@
+{
+  // GitHub Codespaces / VS Code Dev Containers: runs the full stack (docker compose)
+  // inside the codespace. The app opens on the forwarded port 8080.
+  "name": "MABAT",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": { "cpus": 2, "memory": "4gb" },
+  "postStartCommand": "docker compose up -d --build",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "MABAT", "onAutoForward": "openBrowser" }
+  },
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] }
+  }
+}
