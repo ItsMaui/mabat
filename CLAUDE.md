@@ -138,6 +138,13 @@ Managed in settings. No code changes needed when rules change.
 
 **List view:** filter by date range, site, status, executor. Highlight works for today/tomorrow.
 
+**Implementation notes**
+- Engine in `backend/app/works.py`: `sync_approvals` makes `work_approvals` equal the `work_required_approvers` view (remaining approvers keep their status), then `derive_status`: while `pending_approval`/`approved`, status is `approved` iff every approval is `approved` (no approvers = approved). Manual transitions (`POST /works/{id}/status`) follow `TRANSITIONS`; `approved` is never set by hand.
+- Editing is allowed in `draft` / `pending_approval` / `approved` (409 `work_locked` otherwise); approvals can change only while `pending_approval` / `approved`.
+- `POST /works/approvers-preview` gives the live derived approvers (with reasons) for the form.
+- Outages must lie within the work's window: `date_from 00:00` … `date_to` end (`+1 day time_to` when the window crosses midnight). Naive datetimes = Israel time.
+- Audit of link tables (`work_sites`, `work_approvals`, `shift_assignments`) is stored under the parent's id; an update also records the row's other key as a plain value. A work's history includes its child rows (`app/api/audit.py: CHILDREN`).
+
 ### 4.2 Incidents (תקלות) — MVP
 - Fields: site and/or equipment (at least one), description, opened at (default now). **No severity.**
 - Status: `open` → `in_progress` → `waiting_external` → `closed` (closed_at set on close).
@@ -263,7 +270,7 @@ Status: ✅ = done.
 2. ✅ **DB + seed** — apply schema; write `seed.py` generating fake units, people, sites, equipment, approvers, rules, shift types, a week of shifts.
 3. ✅ **Descriptors CRUD** — all lookup/descriptor screens + settings.
 4. ✅ **Top bar + shifts (manual)** — current shift resolution, weekly board, constraints.
-5. **Works + approval engine** — form, auto-derived approvers, approval statuses, status flow.
+5. ✅ **Works + approval engine** — form, auto-derived approvers, approval statuses, status flow.
 6. **Incidents.**
 7. **Handover + lock** — generation job, checklist, middleware lock, skip job, last-2 history.
 8. **Audit log UI** — entity history tabs + central screen.

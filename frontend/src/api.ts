@@ -153,6 +153,7 @@ export interface UserAdmin extends Row {
 }
 export interface AuditEntry {
   id: number;
+  entity_type: string;
   action: "insert" | "update" | "delete" | "system";
   changes: Record<string, unknown> | null;
   message: string | null;
@@ -233,4 +234,63 @@ export interface DaySchemeResult {
   removed_assignments: number;
   removed_neighbors: number;
   moved_operators: number;
+}
+
+// ---- works (עבודות) ----
+export type WorkStatus = "draft" | "pending_approval" | "approved" | "in_progress" | "done" | "cancelled";
+export type ApprovalStatus = "pending" | "approved" | "rejected";
+
+export interface ApprovalReason {
+  trigger: "site" | "climbing" | "outage_type";
+  name: string | null;
+}
+
+export interface ApproverRef {
+  approver_id: string;
+  unit_name: string;
+  contact_name: string;
+  contact_rank: string;
+  contact_phone: string;
+  reasons: ApprovalReason[];
+}
+
+export interface WorkApproval extends ApproverRef {
+  status: ApprovalStatus;
+  note: string | null;
+  updated_by_name: string | null;
+  updated_at: string | null;
+}
+
+export interface WorkSite {
+  site_id: string;
+  site_name: string;
+  has_climbing: boolean;
+  climb_height_m: number | null;
+}
+
+export interface WorkOutage {
+  id: string;
+  outage_type_id: string;
+  outage_type_name: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+export interface Work {
+  id: string;
+  purpose: string;
+  date_from: string;
+  date_to: string;
+  time_from: string;
+  time_to: string;
+  executor: PersonBrief;
+  status: WorkStatus;
+  has_rejection: boolean;
+  approvals_done: number;
+  approvals_total: number;
+  sites: WorkSite[];
+  outages: WorkOutage[];
+  approvals: WorkApproval[];
+  created_at: string;
+  updated_at: string;
 }

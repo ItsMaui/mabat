@@ -43,6 +43,7 @@ UNION ALL SELECT e.id::text, t.name || ' ' || e.serial_number
 
 class AuditEntry(BaseModel):
     id: int
+    entity_type: str
     action: str
     changes: dict[str, Any] | None
     message: str | None
@@ -68,20 +69,32 @@ def _collect_ids(value: Any, out: set[str]) -> None:
             _collect_ids(v, out)
 
 
+# A record's history includes its child rows: link rows are logged under the parent's id (by_id);
+# rows with their own id carry the parent in `changes.work_id` (by_ref; they are inserted/deleted, not updated).
+CHILDREN: dict[str, dict[str, list[str]]] = {
+    "works": {"by_id": ["work_sites", "work_approvals"], "by_ref": ["work_outages"]},
+    "shifts": {"by_id": ["shift_assignments"], "by_ref": []},
+}
+
+
 @router.get("/{entity_type}/{entity_id}", response_model=AuditHistory)
 def entity_history(entity_type: str, entity_id: uuid.UUID, session: DbSession, _: CurrentUser) -> AuditHistory:
     if entity_type not in AUDITED_TABLES:
         raise api_error(status.HTTP_404_NOT_FOUND, "not_found")
     rows = session.execute(text("""
-        SELECT a.id, a.action::text AS action, a.changes, a.message, a.created_at,
+        SELECT a.id, a.entity_type, a.action::text AS action, a.changes, a.message, a.created_at,
                p.full_name AS user_name, st.name AS shift_label, s.starts_at AS shift_starts_at
         FROM audit_log a
         LEFT JOIN users u ON u.id = a.user_id
         LEFT JOIN people p ON p.id = u.person_id
         LEFT JOIN shifts s ON s.id = a.shift_id
         LEFT JOIN shift_types st ON st.id = s.shift_type_id
-        WHERE a.entity_type = :t AND a.entity_id = :i
-        ORDER BY a.id DESC LIMIT 500"""), {"t": entity_type, "i": str(entity_id)}).mappings().all()
+        WHERE (a.entity_type = ANY(CAST(:types AS text[])) AND a.entity_id = :i)
+           OR (a.entity_type = ANY(CAST(:ref_types AS text[])) AND a.changes->>'work_id' = :i)
+        ORDER BY a.id DESC LIMIT 500"""), {
+        "types": [entity_type, *CHILDREN.get(entity_type, {}).get("by_id", [])],
+        "ref_types": CHILDREN.get(entity_type, {}).get("by_ref", []),
+        "i": str(entity_id)}).mappings().all()
     entries = [AuditEntry(**r) for r in rows]
 
     ids: set[str] = set()

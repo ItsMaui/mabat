@@ -1,9 +1,10 @@
 """ORM mappings. The DDL source of truth is db/schema.sql (applied by Alembic);
 these classes only map existing tables. Add mappings as modules are built."""
 import uuid
-from datetime import datetime, time
+from datetime import date, datetime, time
+from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, SmallInteger, Text, Time, text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Numeric, SmallInteger, Text, Time, text
 from sqlalchemy.dialects.postgresql import ENUM, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -208,3 +209,64 @@ class Handover(Base):
     incoming_shift_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shifts.id"))
     status: Mapped[str] = mapped_column(ENUM("pending", "completed", "skipped", name="handover_status",
                                              create_type=False), server_default="pending")
+
+
+WorkStatus = ENUM("draft", "pending_approval", "approved", "in_progress", "done", "cancelled",
+                  name="work_status", create_type=False)
+ApprovalStatus = ENUM("pending", "approved", "rejected", name="approval_status", create_type=False)
+
+
+class WorkSite(Base):
+    __tablename__ = "work_sites"
+    work_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("works.id", ondelete="CASCADE"), primary_key=True)
+    site_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sites.id"), primary_key=True)
+    has_climbing: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    climb_height_m: Mapped[Decimal | None] = mapped_column(Numeric(6, 1))
+
+    site: Mapped[Site] = relationship(lazy="joined")
+
+
+class WorkOutage(Base):
+    __tablename__ = "work_outages"
+    id: Mapped[uuid.UUID] = _pk()
+    work_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("works.id", ondelete="CASCADE"))
+    outage_type_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outage_types.id"))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    outage_type: Mapped[OutageType] = relationship(lazy="joined")
+
+
+class WorkApproval(Base):
+    __tablename__ = "work_approvals"
+    work_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("works.id", ondelete="CASCADE"), primary_key=True)
+    approver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("approvers.id"), primary_key=True)
+    status: Mapped[str] = mapped_column(ApprovalStatus, server_default="pending")
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(Text)
+
+    approver: Mapped[Approver] = relationship(lazy="joined")
+    updater: Mapped[User | None] = relationship(lazy="joined")
+
+
+class Work(Base):
+    __tablename__ = "works"
+    id: Mapped[uuid.UUID] = _pk()
+    purpose: Mapped[str] = mapped_column(Text)
+    date_from: Mapped[date] = mapped_column(Date)
+    date_to: Mapped[date] = mapped_column(Date)
+    time_from: Mapped[time] = mapped_column(Time)
+    time_to: Mapped[time] = mapped_column(Time)
+    executor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("people.id"))
+    status: Mapped[str] = mapped_column(WorkStatus, server_default="draft")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    executor: Mapped[Person] = relationship(lazy="joined")
+    sites: Mapped[list[WorkSite]] = relationship(lazy="selectin", cascade="all, delete-orphan",
+                                                 order_by=WorkSite.site_id)
+    outages: Mapped[list[WorkOutage]] = relationship(lazy="selectin", cascade="all, delete-orphan",
+                                                     order_by=WorkOutage.starts_at)
+    approvals: Mapped[list[WorkApproval]] = relationship(lazy="selectin", cascade="all, delete-orphan")

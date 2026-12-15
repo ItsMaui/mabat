@@ -2,10 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Badge, Center, Group, Loader, Stack, Table, Text, Timeline } from "@mantine/core";
 import { IconEdit, IconPlus, IconServer, IconTrash } from "@tabler/icons-react";
 import { api, type AuditEntry, type AuditHistory } from "../../api";
-import { fmtDateTime, fmtTime } from "../../format";
+import { fmtDateTime, fmtDay, fmtTime } from "../../format";
 import { he } from "../../he";
 
-const HIDDEN = new Set(["id", "created_at", "updated_at", "password_hash"]);
+// work_id / shift_id: a child row (site, approval...) shown inside its parent's history
+const HIDDEN = new Set(["id", "created_at", "updated_at", "password_hash", "work_id", "shift_id"]);
 const ICONS = { insert: IconPlus, update: IconEdit, delete: IconTrash, system: IconServer };
 const COLORS = { insert: "teal", update: "night", delete: "red", system: "orange" };
 
@@ -16,7 +17,9 @@ function formatValue(field: string, value: unknown, refs: Record<string, string>
     if (refs[value]) return refs[value];
     const e = he.enums[field]?.[value];
     if (e) return e;
-    if (field.endsWith("_time") && /^\d\d:\d\d/.test(value)) return value.slice(0, 5);
+    if (/^\d\d:\d\d:\d\d$/.test(value)) return value.slice(0, 5);
+    if (/^\d{4}-\d\d-\d\d$/.test(value)) return fmtDay(value);
+    if (/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value)) return fmtDateTime(value);
     if (value === "[REDACTED]") return "••••";
   }
   return String(value);
@@ -31,7 +34,9 @@ function ChangeRows({ entry, refs }: { entry: AuditEntry; refs: Record<string, s
       <Table.Tbody>
         {rows.map(([field, v]) => {
           const label = he.fields[field] ?? field;
-          if (entry.action === "update") {
+          // a link row's update also carries its other key as a plain value (which approver / site)
+          const isDiff = typeof v === "object" && v !== null && "new" in v;
+          if (entry.action === "update" && isDiff) {
             const { old, new: nw } = v as { old: unknown; new: unknown };
             return (
               <Table.Tr key={field}>
@@ -88,6 +93,11 @@ export function HistoryTab({ entityType, entityId }: { entityType: string; entit
                 <Badge size="sm" variant="light" color={COLORS[e.action]}>
                   {he.history[e.action]}
                 </Badge>
+                {e.entity_type !== entityType && he.history.entities[e.entity_type] && (
+                  <Badge size="sm" variant="outline" color="gray">
+                    {he.history.entities[e.entity_type]}
+                  </Badge>
+                )}
                 <Text size="sm" className="tabular">
                   {fmtDateTime(e.created_at)}
                 </Text>

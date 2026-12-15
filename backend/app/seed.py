@@ -161,6 +161,47 @@ def seed(session: Session) -> None:
                          "r": rng.choice(["תור לרופא", "אירוע משפחתי", "מבחן"])})
 
 
+    # --- works ------------------------------------------------------------
+    executors = [pid for pid, _ in operators[:3]] + others[5:8]
+    WORKS = [  # (purpose, day offset, days, from, to, [(site idx, climb m)], [(outage idx, day, from, to)], status)
+        ("החלפת אנטנה בתורן", 0, 2, time(9), time(15), [(0, 18.0)], [(3, 0, time(10), time(13))], "pending_approval"),
+        ("תחזוקת ספק כוח", 0, 1, time(8), time(14), [(9, None)], [(0, 0, time(9), time(11))], "in_progress"),
+        ("שדרוג נתב ראשי", 3, 1, time(10), time(16), [(2, None), (10, None)], [], "draft"),
+        ("בדיקת קו תמסורת", -2, 1, time(8), time(12), [(4, None)], [(1, 0, time(8), time(10))], "done"),
+        ("פריסת סיב חדש", 6, 3, time(7), time(17), [(1, 12.5), (11, None)], [(2, 1, time(8), time(16))],
+         "pending_approval"),
+        ("החלפת מזגן בחדר ציוד", 1, 1, time(22), time(2), [(12, None)], [(4, 0, time(22), time(23))], "approved"),
+    ]
+    for i, (purpose, off, days, t_from, t_to, w_sites, w_outages, w_status) in enumerate(WORKS):
+        d_from = today + timedelta(days=off)
+        wid = ins(session, """INSERT INTO works (purpose, date_from, date_to, time_from, time_to, executor_id, status)
+                              VALUES (:p, :df, :dt, :tf, :tt, :e, :st)""",
+                  p=purpose, df=d_from, dt=d_from + timedelta(days=days - 1), tf=t_from, tt=t_to,
+                  e=executors[i % len(executors)], st=w_status)
+        for idx, climb in w_sites:
+            session.execute(text("""INSERT INTO work_sites (work_id, site_id, has_climbing, climb_height_m)
+                                    VALUES (:w, :s, :c, :h)"""),
+                            {"w": wid, "s": sites[idx], "c": climb is not None, "h": climb})
+        for idx, d, o_from, o_to in w_outages:
+            start = datetime.combine(d_from + timedelta(days=d), o_from, TZ)
+            session.execute(text("""INSERT INTO work_outages (work_id, outage_type_id, starts_at, ends_at)
+                                    VALUES (:w, :o, :s, :e)"""),
+                            {"w": wid, "o": outages[idx], "s": start,
+                             "e": datetime.combine(start.date(), o_to, TZ)})
+        session.execute(text("""INSERT INTO work_approvals (work_id, approver_id)
+                                SELECT work_id, approver_id FROM work_required_approvers WHERE work_id = :w"""),
+                        {"w": wid})
+        if w_status in ("approved", "in_progress", "done"):
+            session.execute(text("UPDATE work_approvals SET status = 'approved', updated_at = now() WHERE work_id = :w"),
+                            {"w": wid})
+        elif w_status == "pending_approval":
+            # first approver answered: approved on one work, rejected (with a note) on the other
+            verdict, note = ("approved", None) if i == 0 else ("rejected", "חופף לתרגיל, לתאם מועד אחר")
+            session.execute(text("""UPDATE work_approvals SET status = :v, note = :n, updated_at = now()
+                                    WHERE work_id = :w AND approver_id = (
+                                        SELECT min(approver_id::text)::uuid FROM work_approvals WHERE work_id = :w)"""),
+                            {"w": wid, "v": verdict, "n": note})
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--reset", action="store_true", help="truncate all tables first (DEV ONLY)")

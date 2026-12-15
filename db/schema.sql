@@ -383,20 +383,30 @@ BEGIN
         v_new := v_new - 'password_hash';
     END IF;
 
+    -- Link tables without an `id` (work_sites, work_approvals, shift_assignments) are logged under
+    -- their parent (the work / the shift), so a work's or shift's history includes them.
     IF TG_OP = 'INSERT' THEN
-        v_id  := v_new->>'id';
+        v_id  := COALESCE(v_new->>'id', v_new->>'work_id', v_new->>'shift_id');
         INSERT INTO audit_log(entity_type, entity_id, action, changes, user_id, shift_id)
         VALUES (TG_TABLE_NAME, v_id, 'insert', v_new, v_user, v_shift);
         RETURN NEW;
 
     ELSIF TG_OP = 'UPDATE' THEN
-        v_id  := v_new->>'id';
+        v_id  := COALESCE(v_new->>'id', v_new->>'work_id', v_new->>'shift_id');
         FOR v_key IN SELECT jsonb_object_keys(v_new) LOOP
             IF v_key NOT IN ('updated_at') AND (v_old->v_key) IS DISTINCT FROM (v_new->v_key) THEN
                 v_diff := v_diff || jsonb_build_object(v_key,
                           jsonb_build_object('old', v_old->v_key, 'new', v_new->v_key));
             END IF;
         END LOOP;
+        -- a link-table row has no id: keep its key, so the change says which row (e.g. which approver)
+        IF v_diff <> '{}'::JSONB AND NOT (v_new ? 'id') THEN
+            FOR v_key IN SELECT unnest(ARRAY['approver_id', 'site_id', 'person_id']) LOOP
+                IF v_new ? v_key AND NOT (v_diff ? v_key) THEN
+                    v_diff := v_diff || jsonb_build_object(v_key, v_new->v_key);
+                END IF;
+            END LOOP;
+        END IF;
         IF v_diff <> '{}'::JSONB THEN
             INSERT INTO audit_log(entity_type, entity_id, action, changes, user_id, shift_id)
             VALUES (TG_TABLE_NAME, v_id, 'update', v_diff, v_user, v_shift);
@@ -404,7 +414,7 @@ BEGIN
         RETURN NEW;
 
     ELSIF TG_OP = 'DELETE' THEN
-        v_id  := v_old->>'id';
+        v_id  := COALESCE(v_old->>'id', v_old->>'work_id', v_old->>'shift_id');
         INSERT INTO audit_log(entity_type, entity_id, action, changes, user_id, shift_id)
         VALUES (TG_TABLE_NAME, v_id, 'delete', v_old, v_user, v_shift);
         RETURN OLD;
@@ -468,7 +478,8 @@ CREATE TRIGGER trg_approver_contact_other BEFORE INSERT OR UPDATE ON approvers
     FOR EACH ROW EXECUTE FUNCTION check_person_category('contact_id', 'other');
 
 -- NOTE: junction tables without an `id` column (shift_assignments, work_sites,
--- work_approvals) log entity_id = NULL; the full composite key is inside `changes`.
+-- work_approvals) log entity_id = their parent's id (shift_id / work_id); an update
+-- also carries the row's other key (approver_id / site_id / person_id) as a plain value.
 
 -- System event example (handover skipped), called by a scheduled job at shift end:
 --   UPDATE handovers SET status = 'skipped' WHERE id = :id;

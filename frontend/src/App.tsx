@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { RequireAuth } from "./auth";
 import { AppLayout } from "./components/AppLayout";
 import { LoginPage } from "./pages/LoginPage";
+import { WorksPage } from "./pages/works/WorksPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { DescriptorsPage } from "./pages/descriptors/DescriptorsPage";
@@ -41,11 +42,12 @@ export function App() {
           </RequireAuth>
         }
       >
-        {NAV.filter((n) => n.path !== "/descriptors" && n.path !== "/shifts").map((n) => (
+        {NAV.filter((n) => n.path !== "/descriptors" && n.path !== "/shifts" && n.path !== "/works").map((n) => (
           <Route key={n.path} path={n.path} element={<PlaceholderPage title={n.label} />} />
         ))}
         <Route path="/descriptors/:kind?" element={<DescriptorsPage />} />
         <Route path="/shifts" element={<ShiftsPage />} />
+        <Route path="/works" element={<WorksPage />} />
         <Route path="/settings" element={<RequireAdmin><Outlet /></RequireAdmin>}>
           <Route path="descriptors" element={<Navigate to="/descriptors" replace />} />
           <Route path="approval-rules" element={<ApprovalRulesPage />} />

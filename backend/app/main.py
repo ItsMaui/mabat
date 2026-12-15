@@ -2,7 +2,7 @@ from fastapi import APIRouter, FastAPI
 from sqlalchemy import text
 
 from app import errors
-from app.api import audit, auth, descriptors, people, settings_api, shift_board, shifts
+from app.api import audit, auth, descriptors, people, settings_api, shift_board, shifts, works
 from app.db import engine
 
 app = FastAPI(title="MABAT API", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
@@ -15,6 +15,7 @@ api.include_router(shift_board.constraints_router)
 api.include_router(people.router)
 api.include_router(descriptors.router)
 api.include_router(settings_api.router)
+api.include_router(works.router)
 api.include_router(audit.router)
 
 
