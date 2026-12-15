@@ -143,7 +143,9 @@ def seed(session: Session) -> None:
     for d in range(21):
         day: date = week_start + timedelta(days=d)
         for tid, start, end in active_types:
-            starts_at, ends_at = shift_bounds(day, start, end)
+            # the night that starts before the scheme's first shift ends this day (see DayRules)
+            first_start = active_types[0][1]
+            starts_at, ends_at = shift_bounds(day + timedelta(days=1 if start < first_start else 0), start, end)
             shift_id = ins(session, "INSERT INTO shifts (shift_type_id, starts_at, ends_at) VALUES (:t, :s, :e)",
                            t=tid, s=starts_at, e=ends_at)
             for _ in range(2):

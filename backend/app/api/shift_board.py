@@ -23,7 +23,7 @@ from app.models import (
     ShiftType,
 )
 from app.schemas import PersonBrief, person_brief
-from app.shifts import shift_bounds
+from app.shifts import DayRules
 
 router = APIRouter(prefix="/shifts", tags=["shifts"])
 constraints_router = APIRouter(prefix="/shift-constraints", tags=["shifts"])
@@ -63,7 +63,7 @@ class BoardColumn(BaseModel):
 
 class BoardShift(BaseModel):
     id: uuid.UUID
-    day: date  # local date of starts_at = the board row
+    day: date  # board day (see DayRules: an 8-8-8 night at 00:00 belongs to the previous day)
     shift_type_id: uuid.UUID
     starts_at: datetime
     ends_at: datetime
@@ -86,12 +86,13 @@ def _overlapping_constraints(session: Session, start: datetime, end: datetime) -
         ShiftConstraint.starts_at < end, ShiftConstraint.ends_at > start).order_by(ShiftConstraint.starts_at)))
 
 
-def _board_shift(s: Shift, constraints: list[ShiftConstraint], handover_ids: set[uuid.UUID]) -> BoardShift:
+def _board_shift(s: Shift, constraints: list[ShiftConstraint], handover_ids: set[uuid.UUID],
+                 rules: DayRules) -> BoardShift:
     assigned = {a.person_id for a in s.assignments}
     conflicts = [constraint_out(c) for c in constraints
                  if c.person_id in assigned and c.starts_at < s.ends_at and c.ends_at > s.starts_at]
     ops = sorted((a.person for a in s.assignments), key=lambda p: p.full_name)
-    return BoardShift(id=s.id, day=s.starts_at.astimezone(TZ).date(), shift_type_id=s.shift_type_id,
+    return BoardShift(id=s.id, day=rules.day(s), shift_type_id=s.shift_type_id,
                       starts_at=s.starts_at, ends_at=s.ends_at, operators=[person_brief(p) for p in ops],
                       constraint_conflicts=conflicts, has_handover=s.id in handover_ids)
 
@@ -110,17 +111,20 @@ def week_board(session: DbSession, _: CurrentUser, start: date | None = Query(No
     ws = week_start(start or datetime.now(TZ).date())
     days = [ws + timedelta(days=i) for i in range(7)]
     lo, hi = local_midnight(ws), local_midnight(ws + timedelta(days=7))
-    shifts = list(session.scalars(select(Shift).where(Shift.starts_at >= lo, Shift.starts_at < hi)
-                                  .order_by(Shift.starts_at)).unique())
+    rules = DayRules(session)
+    # a day's last shift may start after midnight (8-8-8 night): look one day further, then filter
+    shifts = [s for s in session.scalars(select(Shift).where(
+        Shift.starts_at >= lo, Shift.starts_at < hi + timedelta(days=1)).order_by(Shift.starts_at)).unique()
+        if ws <= rules.day(s) < ws + timedelta(days=7)]
     # constraints that touch the week (incl. a night shift spilling into Sunday)
-    constraints = _overlapping_constraints(session, lo, hi + timedelta(hours=24))
+    constraints = _overlapping_constraints(session, lo, hi + timedelta(hours=48))
     handover_ids = _handover_shift_ids(session, [s.id for s in shifts])
 
     types = {s.shift_type.id: s.shift_type for s in shifts}
     columns = [BoardColumn(shift_type_id=t.id, name=t.name, scheme_name=t.scheme.name,
                            start_time=t.start_time, end_time=t.end_time)
                for t in sorted(types.values(), key=lambda t: (t.scheme.name, t.sort_order, t.start_time))]
-    board_shifts = [_board_shift(s, constraints, handover_ids) for s in shifts]
+    board_shifts = [_board_shift(s, constraints, handover_ids, rules) for s in shifts]
     filled = {b.day for b in board_shifts}
     return Board(week_start=ws, days=days, columns=columns, shifts=board_shifts,
                  constraints=[constraint_out(c) for c in constraints if c.starts_at < hi],
@@ -156,12 +160,13 @@ def generate(body: GenerateIn, session: AuditedSession, _: CurrentUser) -> Gener
     if not types:
         raise api_error(status.HTTP_409_CONFLICT, "scheme_empty", "scheme_id")
 
+    rules = DayRules(session)
     created = skipped = 0
     conflict_days: set[date] = set()
     day = body.date_from
     while day <= body.date_to:
         for t in types:
-            starts_at, ends_at = shift_bounds(day, t.start_time, t.end_time)
+            starts_at, ends_at = rules.bounds(day, t)
             if session.scalar(select(exists().where(Shift.shift_type_id == t.id, Shift.starts_at == starts_at))):
                 skipped += 1
                 continue
@@ -228,6 +233,7 @@ class _Plan:
         self.covered: list[ShiftType] = []
         self.auto: dict[uuid.UUID, Shift] = {}
         self.conflicts: dict[uuid.UUID, tuple[Shift, list[ShiftType], bool]] = {}
+        self.rules: DayRules
 
 
 def _plan_day(session: Session, day: date, scheme_id: uuid.UUID) -> _Plan:
@@ -241,10 +247,12 @@ def _plan_day(session: Session, day: date, scheme_id: uuid.UUID) -> _Plan:
         raise api_error(status.HTTP_409_CONFLICT, "scheme_empty", "scheme_id")
 
     plan = _Plan()
+    plan.rules = rules = DayRules(session)
     now = datetime.now(TZ)
     lo, hi = local_midnight(day), local_midnight(day + timedelta(days=1))
-    plan.old = list(session.scalars(select(Shift).where(Shift.starts_at >= lo, Shift.starts_at < hi)
-                                    .order_by(Shift.starts_at)).unique())
+    plan.old = [s for s in session.scalars(select(Shift).where(
+        Shift.starts_at >= lo, Shift.starts_at < hi + timedelta(days=1)).order_by(Shift.starts_at)).unique()
+        if rules.day(s) == day]
     if any(s.starts_at <= now for s in plan.old) or (not plan.old and hi <= now):
         raise api_error(status.HTTP_409_CONFLICT, "day_started", "day")
     if _handover_shift_ids(session, [s.id for s in plan.old]):
@@ -252,7 +260,7 @@ def _plan_day(session: Session, day: date, scheme_id: uuid.UUID) -> _Plan:
     old_ids = [s.id for s in plan.old]
 
     for t in types:
-        starts_at, ends_at = shift_bounds(day, t.start_time, t.end_time)
+        starts_at, ends_at = rules.bounds(day, t)
         if starts_at <= now:
             raise api_error(status.HTTP_409_CONFLICT, "day_started", "day")
         others = list(session.scalars(select(Shift).where(
@@ -275,7 +283,7 @@ def _plan_day(session: Session, day: date, scheme_id: uuid.UUID) -> _Plan:
 
 def _plan_out(plan: _Plan) -> DaySchemePlan:
     conflicts = [
-        DayConflict(shift_id=o.id, type_name=o.shift_type.name, day=o.starts_at.astimezone(TZ).date(),
+        DayConflict(shift_id=o.id, type_name=o.shift_type.name, day=plan.rules.day(o),
                     starts_at=o.starts_at, ends_at=o.ends_at,
                     operators=[person_brief(a.person) for a in o.assignments],
                     new_type_names=[t.name for t in ts], can_replace=free)
@@ -355,6 +363,36 @@ def set_day_scheme(body: DaySchemeApply, session: AuditedSession, _: CurrentUser
                         removed_neighbors=len(drop) - len(plan.old), moved_operators=moved)
 
 
+class SingleShiftIn(BaseModel):
+    day: date
+    shift_type_id: uuid.UUID
+
+
+@router.post("/single", response_model=BoardShift, status_code=201)
+def create_single_shift(body: SingleShiftIn, session: AuditedSession, _: CurrentUser) -> BoardShift:
+    """Add one missing shift to a day (e.g. a night removed earlier). Refused if it overlaps a shift
+    of another type or already started."""
+    t = get_or_404(session, ShiftType, body.shift_type_id)
+    if not t.is_active or not t.scheme.is_active:
+        raise api_error(status.HTTP_409_CONFLICT, "inactive_reference", "shift_type_id")
+    rules = DayRules(session)
+    starts_at, ends_at = rules.bounds(body.day, t)
+    if starts_at <= datetime.now(TZ):
+        raise api_error(status.HTTP_409_CONFLICT, "day_started", "day")
+    clash = session.scalar(select(Shift).where(Shift.starts_at < ends_at, Shift.ends_at > starts_at)
+                           .order_by(Shift.starts_at).limit(1))
+    if clash:
+        same_scheme = clash.shift_type.scheme_id == t.scheme_id and clash.shift_type_id != t.id
+        if not same_scheme:  # a scheme may overlap itself (12-8-8 morning/noon)
+            raise api_error(status.HTTP_409_CONFLICT, "shift_overlap", "day", shift=clash.shift_type.name,
+                            date=clash.starts_at.astimezone(TZ).strftime("%d/%m/%Y"))
+    shift = Shift(shift_type_id=t.id, starts_at=starts_at, ends_at=ends_at)
+    session.add(shift)
+    session.commit()
+    session.refresh(shift)
+    return _board_shift(shift, _overlapping_constraints(session, starts_at, ends_at), set(), rules)
+
+
 @router.delete("/{shift_id}", status_code=204)
 def delete_shift(shift_id: uuid.UUID, session: AuditedSession, _: CurrentUser) -> None:
     """Only an empty shift (no operators, no handover) can be removed, e.g. generated by mistake."""
@@ -401,7 +439,7 @@ def set_assignments(shift_id: uuid.UUID, body: AssignIn, session: AuditedSession
     session.expire_all()
     shift = session.get(Shift, shift_id)
     constraints = _overlapping_constraints(session, shift.starts_at, shift.ends_at)
-    return _board_shift(shift, constraints, _handover_shift_ids(session, [shift.id]))
+    return _board_shift(shift, constraints, _handover_shift_ids(session, [shift.id]), DayRules(session))
 
 
 # --- constraints -------------------------------------------------------------

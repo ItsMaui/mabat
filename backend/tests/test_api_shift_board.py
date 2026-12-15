@@ -126,42 +126,39 @@ def test_day_scheme_per_day(client):
     week = lambda: client.get(f"/api/shifts/week?start={day}").json()  # noqa: E731
     ops = _operators(client)
 
-    # Monday -> 12-12: Monday's own assignment goes; Tuesday's empty night (00-08) under the new
-    # 12-12 night (20-08) is removed automatically
-    monday = [s for s in week()["shifts"] if s["day"] == str(day + timedelta(days=1))]
+    # The 8-8-8 night (00:00-08:00) ends the previous day, so 8-8-8 and 12-12 days both run 08:00 -> 08:00
+    b = week()
+    sunday_night = next(s for s in b["shifts"] if s["day"] == str(day) and s["starts_at"].endswith("21:00:00Z"))
+    assert sunday_night  # Mon 00:00 Israel (UTC+3) -> shown under Sunday
+
+    # Monday -> 12-12 replaces exactly Monday's three shifts; Tuesday is untouched
+    monday = [s for s in b["shifts"] if s["day"] == str(day + timedelta(days=1))]
     client.put(f"/api/shifts/{monday[0]['id']}/assignments", json={"person_ids": [ops[0]["id"]]})
     r = put(1, s1212)
-    assert r.json() == {"created": 2, "removed_shifts": 3, "removed_assignments": 1, "removed_neighbors": 1,
+    assert r.json() == {"created": 2, "removed_shifts": 3, "removed_assignments": 1, "removed_neighbors": 0,
                         "moved_operators": 0}
     assert {c["scheme_name"] for c in week()["columns"]} == {"8-8-8", "12-12"}
+    assert len(week()["shifts"]) == 3 + 2 + 3
 
-    # Tuesday back to 8-8-8: its night is already covered by Monday's -> only morning + noon
-    plan = client.post("/api/shifts/day-scheme/preview", json={"day": str(day + timedelta(days=2)),
-                                                              "scheme_id": s888}).json()
-    assert plan["to_create"] == ["בוקר", "צהריים"] and plan["skipped_covered"] == ["לילה"]
-    assert put(2, s888).json()["created"] == 2
-
-    # Monday's 12-12 night with an operator; Monday -> 12-8-8 makes its night 21-09 overlap Tuesday's
-    # morning 08-16 (assigned) -> a conflict that needs a decision
-    b = week()
-    tue_morning = next(s for s in b["shifts"] if s["day"] == str(day + timedelta(days=2)))
+    # Monday -> 12-8-8: its night 21:00-09:00 overlaps Tuesday's morning 08:00-16:00 (assigned) -> a decision
+    tue_morning = next(s for s in week()["shifts"] if s["day"] == str(day + timedelta(days=2)))
     client.put(f"/api/shifts/{tue_morning['id']}/assignments", json={"person_ids": [ops[1]["id"]]})
     plan = client.post("/api/shifts/day-scheme/preview", json={"day": str(day + timedelta(days=1)),
                                                               "scheme_id": s1288}).json()
     assert [c["shift_id"] for c in plan["conflicts"]] == [tue_morning["id"]]
     assert plan["conflicts"][0]["new_type_names"] == ["לילה"] and plan["conflicts"][0]["can_replace"]
+    assert plan["conflicts"][0]["day"] == str(day + timedelta(days=2))
     # no decision -> refused, nothing changed
     r = put(1, s1288)
     assert r.status_code == 409 and r.json()["detail"]["code"] == "day_scheme_unresolved"
-    assert len(week()["shifts"]) == 3 + 2 + 2
+    assert len(week()["shifts"]) == 3 + 2 + 3
     # keep Tuesday's morning -> Monday's 12-8-8 night is not created
-    r = put(1, s1288, {tue_morning["id"]: "keep"})
-    assert r.json()["created"] == 2
-    # back to 12-12 (no conflict: its night ends 08:00) and then 12-8-8 again, moving the operator
+    assert put(1, s1288, {tue_morning["id"]: "keep"}).json()["created"] == 2
+    # back to 12-12, then 12-8-8 again moving the operator onto the new night
     assert put(1, s1212).status_code == 200
     r = put(1, s1288, {tue_morning["id"]: "move"})
-    assert r.json() | {} == {"created": 3, "removed_shifts": 2, "removed_assignments": 1, "removed_neighbors": 1,
-                             "moved_operators": 1}
+    assert r.json() == {"created": 3, "removed_shifts": 2, "removed_assignments": 1, "removed_neighbors": 1,
+                        "moved_operators": 1}
     night = next(s for s in week()["shifts"] if s["day"] == str(day + timedelta(days=1)) and
                  s["starts_at"].endswith("18:00:00Z"))  # 21:00 Israel
     assert [o["id"] for o in night["operators"]] == [ops[1]["id"]]
@@ -172,3 +169,19 @@ def test_day_scheme_per_day(client):
     # a scheme that overlaps itself (12-8-8 morning 09-17 / noon 13-21) on a free day
     r = put(4, s1288)
     assert r.status_code == 200 and r.json()["created"] == 3
+
+
+def test_single_missing_shift(client):
+    login(client, "noa")
+    day = FAR + timedelta(days=21)
+    s888 = _scheme(client, "8-8-8")["id"]
+    client.put("/api/shifts/day-scheme", json={"day": str(day), "scheme_id": s888})
+    b = client.get(f"/api/shifts/week?start={day}").json()
+    night = next(s for s in b["shifts"] if s["starts_at"].endswith("21:00:00Z"))  # 00:00 Israel, next day
+    assert night["day"] == str(day)  # the night that ends Sunday
+    assert client.delete(f"/api/shifts/{night['id']}").status_code == 204
+    r = client.post("/api/shifts/single", json={"day": str(day), "shift_type_id": night["shift_type_id"]})
+    assert r.status_code == 201 and r.json()["day"] == str(day) and r.json()["starts_at"] == night["starts_at"]
+    # again -> overlaps the one just made? same type -> refused
+    r = client.post("/api/shifts/single", json={"day": str(day), "shift_type_id": night["shift_type_id"]})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "shift_overlap"

@@ -61,11 +61,17 @@
   opacity: 0.6;
 }
 .empty {
-  background: repeating-linear-gradient(
-    45deg,
-    var(--mantine-color-gray-0),
-    var(--mantine-color-gray-0) 6px,
-    var(--mantine-color-gray-1) 6px,
-    var(--mantine-color-gray-1) 12px
-  );
+  background: var(--mantine-color-gray-0);
+}
+.cellHours {
+  padding-inline: 4px;
+}
+.addCell {
+  justify-content: center;
+  opacity: 0.55;
+  transition: opacity 120ms;
+}
+.addCell:hover,
+.addCell:focus-visible {
+  opacity: 1;
 }

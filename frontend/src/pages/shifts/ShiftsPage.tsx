@@ -230,6 +230,34 @@ function GeneratePanel({ board }: { board: Board }) {
   );
 }
 
+interface BoardRow {
+  name: string;
+  main: BoardColumn; // the type most used in this row this week (its hours are shown in the row header)
+  typeIds: Set<string>;
+}
+
+/** One row per shift name (בוקר / צהריים / לילה), whatever scheme each day uses. */
+function boardRows(board: Board): BoardRow[] {
+  const typeCount = new Map<string, number>();
+  for (const s of board.shifts) typeCount.set(s.shift_type_id, (typeCount.get(s.shift_type_id) ?? 0) + 1);
+  const schemeSize = new Map<string, number>();
+  for (const c of board.columns) schemeSize.set(c.scheme_name, (schemeSize.get(c.scheme_name) ?? 0) + 1);
+  // the scheme with most shift types sets the row order (columns arrive in scheme order)
+  const ordered = [...board.columns].sort(
+    (a, b) => (schemeSize.get(b.scheme_name) ?? 0) - (schemeSize.get(a.scheme_name) ?? 0),
+  );
+  const rows = new Map<string, BoardRow>();
+  for (const c of ordered) {
+    const row = rows.get(c.name);
+    if (!row) rows.set(c.name, { name: c.name, main: c, typeIds: new Set([c.shift_type_id]) });
+    else {
+      row.typeIds.add(c.shift_type_id);
+      if ((typeCount.get(c.shift_type_id) ?? 0) > (typeCount.get(row.main.shift_type_id) ?? 0)) row.main = c;
+    }
+  }
+  return [...rows.values()];
+}
+
 function BoardTable({
   board,
   today,
@@ -239,30 +267,29 @@ function BoardTable({
   today: string;
   onCell: (s: BoardShift, c: BoardColumn) => void;
 }) {
-  const multiScheme = new Set(board.columns.map((c) => c.scheme_name)).size > 1;
-  const byKey = useMemo(() => {
-    const m = new Map<string, BoardShift>();
-    for (const s of board.shifts) m.set(`${s.day}|${s.shift_type_id}`, s);
-    return m;
-  }, [board.shifts]);
+  const rows = useMemo(() => boardRows(board), [board]);
+  const columnOf = useMemo(() => new Map(board.columns.map((c) => [c.shift_type_id, c])), [board.columns]);
+  const qc = useQueryClient();
+  const addShift = useMutation({
+    mutationFn: (v: { day: string; shift_type_id: string }) => post<BoardShift>("/shifts/single", v),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["shifts"] });
+      notifications.show({ color: "teal", message: he.shifts.shiftAdded });
+    },
+    onError: (e) => notifications.show({ color: "red", autoClose: 8000, message: describeError(e).message }),
+  });
   const now = Date.now();
+  const isNowShift = (s: BoardShift) =>
+    new Date(s.starts_at).getTime() <= now && now < new Date(s.ends_at).getTime();
 
-  // Days run across the top (one column per day); each shift type is a row.
+  // Days run across the top (one column per day); each shift name is a row.
   return (
-    <Table
-      withColumnBorders
-      verticalSpacing="xs"
-      className={classes.board}
-      miw={1100}
-    >
+    <Table withColumnBorders verticalSpacing="xs" className={classes.board} miw={1100}>
       <Table.Thead>
         <Table.Tr>
           <Table.Th w={130}>{he.shifts.shift}</Table.Th>
           {board.days.map((day) => (
-            <Table.Th
-              key={day}
-              className={day === today ? classes.todayHead : undefined}
-            >
+            <Table.Th key={day} className={day === today ? classes.todayHead : undefined}>
               <Text fw={700} size="sm">
                 {fmtDayWeekday(day)}
               </Text>
@@ -275,53 +302,73 @@ function BoardTable({
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
-        {board.columns.map((c) => {
-          const rowNow = board.shifts.some(
-            (s) =>
-              s.shift_type_id === c.shift_type_id &&
-              new Date(s.starts_at).getTime() <= now &&
-              now < new Date(s.ends_at).getTime(),
-          );
+        {rows.map((row) => {
+          const rowShifts = board.shifts.filter((s) => row.typeIds.has(s.shift_type_id));
           return (
-            <Table.Tr key={c.shift_type_id}>
+            <Table.Tr key={row.name}>
               <Table.Td className={classes.typeCell}>
-                {rowNow && (
+                {rowShifts.some(isNowShift) && (
                   <Badge size="xs" color="cyan" variant="filled" mb={4}>
                     {he.shifts.now}
                   </Badge>
                 )}
                 <Text fw={700} size="sm">
-                  {c.name}
-                  {multiScheme && (
-                    <Text span c="dimmed" size="xs">
-                      {" "}
-                      ({c.scheme_name})
-                    </Text>
-                  )}
+                  {row.name}
                 </Text>
                 <Text size="xs" c="dimmed" className="tabular">
-                  {hhmm(c.start_time)}–{hhmm(c.end_time)}
+                  {hhmm(row.main.start_time)}–{hhmm(row.main.end_time)}
                 </Text>
               </Table.Td>
               {board.days.map((day) => {
-                const s = byKey.get(`${day}|${c.shift_type_id}`);
-                if (!s) return <Table.Td key={day} className={classes.empty} />;
-                const isNow =
-                  new Date(s.starts_at).getTime() <= now &&
-                  now < new Date(s.ends_at).getTime();
-                const isPast = new Date(s.ends_at).getTime() <= now;
+                const cellShifts = rowShifts.filter((s) => s.day === day);
+                if (!cellShifts.length) {
+                  // a missing shift (e.g. removed earlier) can be added back, if the day uses the row's scheme
+                  const daySchemes = new Set(
+                    board.shifts.filter((s) => s.day === day).map((s) => columnOf.get(s.shift_type_id)?.scheme_name),
+                  );
+                  const canAdd =
+                    day >= today && [...daySchemes].every((n) => n === row.main.scheme_name);
+                  return (
+                    <Table.Td key={day} p={0} className={classes.empty}>
+                      {canAdd && (
+                        <UnstyledButton
+                          className={`${classes.cell} ${classes.addCell}`}
+                          disabled={addShift.isPending}
+                          onClick={() => addShift.mutate({ day, shift_type_id: row.main.shift_type_id })}
+                        >
+                          <Group gap={4} c="dimmed" justify="center">
+                            <IconPlus size={14} />
+                            <Text size="xs">{he.shifts.addShift}</Text>
+                          </Group>
+                        </UnstyledButton>
+                      )}
+                    </Table.Td>
+                  );
+                }
                 return (
-                  <Table.Td
-                    key={day}
-                    p={0}
-                    className={isPast ? classes.past : undefined}
-                  >
-                    <UnstyledButton
-                      className={`${classes.cell} ${isNow ? classes.cellNow : ""}`}
-                      onClick={() => onCell(s, c)}
-                    >
-                      <ShiftCell shift={s} />
-                    </UnstyledButton>
+                  <Table.Td key={day} p={0}>
+                    {cellShifts.map((s) => {
+                      const col = columnOf.get(s.shift_type_id)!;
+                      const isPast = new Date(s.ends_at).getTime() <= now;
+                      return (
+                        <UnstyledButton
+                          key={s.id}
+                          className={`${classes.cell} ${isNowShift(s) ? classes.cellNow : ""} ${isPast ? classes.past : ""}`}
+                          onClick={() => onCell(s, col)}
+                        >
+                          {/* hours differ from the row's (another scheme that day) -> show them */}
+                          {col.shift_type_id !== row.main.shift_type_id &&
+                            (col.start_time !== row.main.start_time || col.end_time !== row.main.end_time) && (
+                              <Text size="xs" c="dimmed" fw={600} className={classes.cellHours}>
+                                <span className="tabular">
+                                  {hhmm(col.start_time)}–{hhmm(col.end_time)}
+                                </span>
+                              </Text>
+                            )}
+                          <ShiftCell shift={s} />
+                        </UnstyledButton>
+                      );
+                    })}
                   </Table.Td>
                 );
               })}
