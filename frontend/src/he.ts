@@ -27,6 +27,11 @@ export const he = {
     switchUser: "החלף משתמש",
     logout: "התנתק",
     admin: "מנהל",
+    shift: "משמרת",
+    appearance: "תצוגה",
+    appearanceAuto: "אוטומטית: בהירה ביום, כהה בלילה",
+    appearanceLight: "בהירה",
+    appearanceDark: "כהה",
   },
   settings: {
     descriptors: "ניהול מתארים",
@@ -177,6 +182,11 @@ export const he = {
     shiftsCount: "משמרות",
     hoursCount: "שעות",
     hasHandover: "למשמרת יש דו\"ח חפיפה",
+    remaining: "נותרו",
+    sunset: "שקיעה",
+    sunrise: "זריחה",
+    perHours: (h: number) => `${h} ש׳`,
+    perShifts: (n: number) => `${n} משמרות`,
   },
   constraints: {
     title: "אילוצים",

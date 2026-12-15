@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import {
+  ActionIcon,
   Alert,
-  Badge,
   Button,
   Center,
   Group,
@@ -9,7 +9,6 @@ import {
   Paper,
   ScrollArea,
   Select,
-  SimpleGrid,
   Stack,
   Table,
   Text,
@@ -34,7 +33,6 @@ import {
   type Constraint,
   type ShiftScheme,
 } from "../../api";
-import { tint } from "../../colors";
 import { OperatorAvatar } from "../../components/OperatorAvatar";
 import { describeError } from "../../errors";
 import {
@@ -51,6 +49,7 @@ import { toOptions, useList } from "../../hooks";
 import { AssignModal } from "./AssignModal";
 import { ConstraintModal } from "./ConstraintModal";
 import { DaySchemeMenu } from "./DaySchemeMenu";
+import { sunTimes } from "../../sun";
 import classes from "./ShiftsPage.module.css";
 
 const hhmm = (t: string) => t.slice(0, 5);
@@ -87,42 +86,36 @@ export function ShiftsPage() {
 
   return (
     <Stack gap="md">
-      <Group justify="space-between">
-        <Group gap="sm">
-          <Title order={3}>{he.shifts.title}</Title>
-          <Text c="dimmed">
-            {he.shifts.week(fmtDay(board.days[0]), fmtDay(board.days[6]))}
-          </Text>
-        </Group>
-        <Group gap="xs">
-          <Button
-            variant="default"
-            leftSection={<IconChevronRight size={16} />}
-            onClick={() => go(-7)}
-          >
-            {he.shifts.prevWeek}
-          </Button>
-          <Button
-            variant="default"
-            onClick={() => setWeekStart(null)}
-            disabled={board.days.includes(today)}
-          >
+      <div className={classes.head}>
+        <Title order={2} fz={24}>
+          {he.shifts.title}
+        </Title>
+        <Text className={classes.range}>
+          <span className="tabular">
+            {fmtDayShort(board.days[0])} – {fmtDay(board.days[6])}
+          </span>
+        </Text>
+        <div className={classes.controls}>
+          <Tooltip label={he.shifts.prevWeek}>
+            <ActionIcon variant="default" size={36} onClick={() => go(-7)} aria-label={he.shifts.prevWeek}>
+              <IconChevronRight size={18} />
+            </ActionIcon>
+          </Tooltip>
+          <Button variant="default" h={36} onClick={() => setWeekStart(null)} disabled={board.days.includes(today)}>
             {he.shifts.thisWeek}
           </Button>
-          <Button
-            variant="default"
-            rightSection={<IconChevronLeft size={16} />}
-            onClick={() => go(7)}
-          >
-            {he.shifts.nextWeek}
-          </Button>
-        </Group>
-      </Group>
+          <Tooltip label={he.shifts.nextWeek}>
+            <ActionIcon variant="default" size={36} onClick={() => go(7)} aria-label={he.shifts.nextWeek}>
+              <IconChevronLeft size={18} />
+            </ActionIcon>
+          </Tooltip>
+        </div>
+      </div>
 
       {board.missing_days.length > 0 && <GeneratePanel board={board} />}
 
       {/* always shown: even an empty week has the per-day scheme menus in its header */}
-      <Paper withBorder>
+      <div className={classes.frame}>
         <ScrollArea>
           <BoardTable
             board={board}
@@ -130,16 +123,15 @@ export function ShiftsPage() {
             onCell={(shift, column) => setAssigning({ shift, column })}
           />
         </ScrollArea>
-      </Paper>
+      </div>
 
-      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-        <ConstraintsPanel
-          board={board}
-          onAdd={() => setConstraintModal({ open: true, editing: null })}
-          onEdit={(c) => setConstraintModal({ open: true, editing: c })}
-        />
-        <LoadPanel board={board} />
-      </SimpleGrid>
+      <LoadPanel board={board} />
+
+      <ConstraintsPanel
+        board={board}
+        onAdd={() => setConstraintModal({ open: true, editing: null })}
+        onEdit={(c) => setConstraintModal({ open: true, editing: c })}
+      />
 
       {assigning && (
         <AssignModal
@@ -199,7 +191,7 @@ function GeneratePanel({ board }: { board: Board }) {
 
   return (
     <Alert
-      color="cyan"
+      color="night"
       variant="light"
       title={
         board.columns.length
@@ -313,6 +305,54 @@ function dayLayout(board: Board, rows: BoardRow[], today: string): Map<string, L
   return out;
 }
 
+const HOUR = 3_600_000;
+
+/** Time-of-day colors for a row, from its start hour: morning, afternoon/evening, night. */
+function timeOfDay(start: string) {
+  const h = Number(start.slice(0, 2));
+  if (h >= 5 && h < 12) return "linear-gradient(var(--mb-dawn), var(--mb-day))";
+  if (h >= 12 && h < 19) return "linear-gradient(var(--mb-day), var(--mb-dusk))";
+  return "linear-gradient(var(--mb-dusk), var(--mb-night))";
+}
+
+/** H:MM until `end` */
+function remaining(end: string, now: number) {
+  const m = Math.max(0, Math.round((new Date(end).getTime() - now) / 60_000));
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}
+
+/** Israel wall-clock "HH:MM" on `day` as an instant (DST-safe). */
+function israelInstant(day: string, time: string): number {
+  const guess = new Date(`${day}T${time}:00Z`).getTime() - 2 * HOUR;
+  const got = localParts(new Date(guess));
+  const diff =
+    (new Date(`${day}T${time}:00Z`).getTime() - new Date(`${got.date}T${got.time}:00Z`).getTime()) / 60_000;
+  return guess + diff * 60_000;
+}
+
+/** The day's 24 hours from its first shift, painted day / dusk / night / dawn, with the sun times. */
+function Daylight({ board, day, isToday, now }: { board: Board; day: string; isToday: boolean; now: number }) {
+  const first = board.shifts
+    .filter((s) => s.day === day)
+    .reduce<number | null>((m, s) => {
+      const t = new Date(s.starts_at).getTime();
+      return m === null || t < m ? t : m;
+    }, null);
+  const start = first ?? israelInstant(day, "08:00");
+  const { sunset } = sunTimes(day);
+  const { sunrise } = sunTimes(addDays(day, 1));
+  const pos = (t: number) => Math.min(100, Math.max(0, ((t - start) / (24 * HOUR)) * 100));
+  const ss = pos(sunset.getTime());
+  const sr = pos(sunrise.getTime());
+  const gradient = `linear-gradient(to left, var(--mb-day) 0 ${ss - 2}%, var(--mb-dusk) ${ss + 1.5}%, var(--mb-night) ${ss + 5}% ${sr - 4}%, var(--mb-dusk) ${sr - 1}%, var(--mb-dawn) ${sr + 2}%)`;
+  const inRange = now >= start && now < start + 24 * HOUR;
+  return (
+    <div className={classes.daylight} style={{ background: gradient }} aria-hidden>
+      {isToday && inRange && <i className={classes.nowMark} style={{ insetInlineStart: `${pos(now)}%` }} />}
+    </div>
+  );
+}
+
 function BoardTable({
   board,
   today,
@@ -340,153 +380,135 @@ function BoardTable({
 
   // Days run across the top (one column per day); each shift name is a row.
   return (
-    <Table withColumnBorders verticalSpacing="xs" className={classes.board} miw={1100}>
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th w={130}>{he.shifts.shift}</Table.Th>
-          {board.days.map((day) => (
-            <Table.Th key={day} className={day === today ? classes.todayHead : undefined}>
-              <Text fw={700} size="sm">
-                {fmtDayWeekday(day)}
-              </Text>
-              <Text size="xs" c="dimmed" className="tabular">
-                {fmtDay(day)}
-              </Text>
-              <DaySchemeMenu board={board} day={day} />
-            </Table.Th>
-          ))}
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {rows.map((row, ri) => {
-          const rowShifts = board.shifts.filter((s) => row.typeIds.has(s.shift_type_id));
-          return (
-            <Table.Tr key={row.name}>
-              <Table.Td className={classes.typeCell}>
-                {rowShifts.some(isNowShift) && (
-                  <Badge size="xs" color="cyan" variant="filled" mb={4}>
-                    {he.shifts.now}
-                  </Badge>
+    <table className={classes.board}>
+      <thead>
+        <tr>
+          <th style={{ width: 120 }} aria-label={he.shifts.shift} />
+          {board.days.map((day) => {
+            const isToday = day === today;
+            const sun = isToday ? { set: sunTimes(day).sunset, rise: sunTimes(addDays(day, 1)).sunrise } : null;
+            return (
+              <th key={day} className={isToday ? classes.todayHead : undefined}>
+                <div className={classes.dayHead}>
+                  <span className={classes.dayName}>{fmtDayWeekday(day).replace("יום ", "")}</span>
+                  <span className={`${classes.dayDate} tabular`}>{fmtDayShort(day)}</span>
+                </div>
+                <div className={classes.dayline}>
+                  <Daylight board={board} day={day} isToday={isToday} now={now} />
+                  <DaySchemeMenu board={board} day={day} />
+                </div>
+                {sun && (
+                  <div className={classes.sunTimes}>
+                    <span>
+                      {he.shifts.sunset} <span className="tabular">{fmtTime(sun.set)}</span>
+                    </span>
+                    <span>
+                      {he.shifts.sunrise} <span className="tabular">{fmtTime(sun.rise)}</span>
+                    </span>
+                  </div>
                 )}
-                <Text fw={700} size="sm">
-                  {row.name}
-                </Text>
-                <Text size="xs" c="dimmed" className="tabular">
-                  {hhmm(row.main.start_time)}–{hhmm(row.main.end_time)}
-                </Text>
-              </Table.Td>
-              {board.days.map((day) => {
-                const cell = layout.get(day)![ri];
-                if (cell.kind === "skip") return null;
-                if (cell.kind === "empty") return <Table.Td key={day} className={classes.empty} />;
-                if (cell.kind === "add")
-                  return (
-                    <Table.Td key={day} p={0} className={classes.empty}>
-                      <UnstyledButton
-                        className={`${classes.cell} ${classes.addCell}`}
-                        disabled={addShift.isPending}
-                        onClick={() => addShift.mutate({ day, shift_type_id: row.main.shift_type_id })}
-                      >
-                        <Group gap={4} c="dimmed" justify="center">
-                          <IconPlus size={14} />
-                          <Text size="xs">{he.shifts.addShift}</Text>
-                        </Group>
-                      </UnstyledButton>
-                    </Table.Td>
-                  );
-                const spanned = cell.span > 1;
+              </th>
+            );
+          })}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, ri) => (
+          <tr key={row.name}>
+            <td className={classes.typeCell} style={{ "--tod": timeOfDay(row.main.start_time) } as React.CSSProperties}>
+              <div className={classes.typeName}>{row.name}</div>
+              <Text size="sm" c="dimmed" className="tabular">
+                {hhmm(row.main.start_time)}–{hhmm(row.main.end_time)}
+              </Text>
+            </td>
+            {board.days.map((day) => {
+              const cell = layout.get(day)![ri];
+              const todayCls = day === today ? classes.todayCol : "";
+              if (cell.kind === "skip") return null;
+              if (cell.kind === "empty") return <td key={day} className={`${classes.empty} ${todayCls}`} />;
+              if (cell.kind === "add")
                 return (
-                  <Table.Td
-                    key={day}
-                    p={0}
-                    rowSpan={cell.span}
-                    className={spanned ? classes.spanCell : undefined}
-                    style={spanned ? { height: cell.span * 70 } : undefined}
-                  >
-                    {cell.shifts.map((s) => {
-                      const col = columnOf.get(s.shift_type_id)!;
-                      const isPast = new Date(s.ends_at).getTime() <= now;
-                      // actual hours, when they differ from the row header (other scheme, or fitted to the next day)
-                      const from = fmtTime(s.starts_at);
-                      const to = fmtTime(s.ends_at);
-                      const ownHours =
-                        spanned || from !== hhmm(row.main.start_time) || to !== hhmm(row.main.end_time);
-                      return (
-                        <UnstyledButton
-                          key={s.id}
-                          className={`${classes.cell} ${spanned ? classes.cellFill : ""} ${isNowShift(s) ? classes.cellNow : ""} ${isPast ? classes.past : ""}`}
-                          onClick={() => onCell(s, col)}
-                        >
-                          {/* hours differ from the row's (another scheme that day) -> show them */}
-                          {ownHours && (
-                            <Text size="xs" c="dimmed" fw={600} className={classes.cellHours}>
-                              <span className="tabular">
-                                {from}–{to}
-                              </span>
-                            </Text>
-                          )}
-                          <ShiftCell shift={s} />
-                        </UnstyledButton>
-                      );
-                    })}
-                  </Table.Td>
+                  <td key={day} className={todayCls}>
+                    <UnstyledButton
+                      className={`${classes.cell} ${classes.addCell}`}
+                      disabled={addShift.isPending}
+                      onClick={() => addShift.mutate({ day, shift_type_id: row.main.shift_type_id })}
+                    >
+                      <IconPlus size={15} />
+                      {he.shifts.addShift}
+                    </UnstyledButton>
+                  </td>
                 );
-              })}
-            </Table.Tr>
-          );
-        })}
-      </Table.Tbody>
-    </Table>
+              const spanned = cell.span > 1;
+              return (
+                <td
+                  key={day}
+                  rowSpan={cell.span}
+                  className={`${spanned ? classes.spanCell : ""} ${todayCls}`}
+                  style={spanned ? { height: cell.span * 112 } : undefined}
+                >
+                  {cell.shifts.map((s) => {
+                    const col = columnOf.get(s.shift_type_id)!;
+                    const isPast = new Date(s.ends_at).getTime() <= now;
+                    const live = isNowShift(s);
+                    // actual hours, when they differ from the row header (other scheme, or fitted to the next day)
+                    const from = fmtTime(s.starts_at);
+                    const to = fmtTime(s.ends_at);
+                    const ownHours =
+                      spanned || from !== hhmm(row.main.start_time) || to !== hhmm(row.main.end_time);
+                    return (
+                      <UnstyledButton
+                        key={s.id}
+                        className={`${classes.cell} ${spanned ? classes.cellFill : ""} ${live ? classes.cellNow : ""} ${isPast ? classes.past : ""}`}
+                        onClick={() => onCell(s, col)}
+                      >
+                        {live && (
+                          <span className={classes.nowTag}>
+                            {he.shifts.now} · {he.shifts.remaining}{" "}
+                            <span className="tabular">{remaining(s.ends_at, now)}</span>
+                          </span>
+                        )}
+                        {ownHours && (
+                          <span className={`${classes.cellHours} tabular`}>
+                            {from}–{to}
+                          </span>
+                        )}
+                        <ShiftCell shift={s} />
+                      </UnstyledButton>
+                    );
+                  })}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 function ShiftCell({ shift }: { shift: BoardShift }) {
-  const conflictIds = new Set(
-    shift.constraint_conflicts.map((c) => c.person_id),
-  );
   return (
     <>
       {shift.operators.length === 0 && (
-        <Group gap={4} c="dimmed" className={classes.opBlock}>
-          <IconPlus size={14} />
-          <Text size="xs">{he.shifts.assign}</Text>
-        </Group>
+        <span className={classes.assignHint}>
+          <IconPlus size={15} />
+          {he.shifts.assign}
+        </span>
       )}
       {/* one block per operator, filled with that operator's color */}
       {shift.operators.map((o) => {
-        const conflict = shift.constraint_conflicts.find(
-          (c) => c.person_id === o.id,
-        );
+        const conflict = shift.constraint_conflicts.find((c) => c.person_id === o.id);
         return (
-          <Group
-            key={o.id}
-            gap={6}
-            wrap="nowrap"
-            className={classes.opBlock}
-            style={
-              o.color
-                ? {
-                    background: tint(o.color, 0.2),
-                    borderInlineStartColor: o.color,
-                  }
-                : undefined
-            }
-          >
-            <OperatorAvatar person={o} size={22} />
-            <Text size="sm" fw={500} truncate>
-              {o.full_name}
-            </Text>
-            {conflictIds.has(o.id) && (
-              <Tooltip
-                label={`${he.shifts.constraintWarning}${conflict?.reason ? `: ${conflict.reason}` : ""}`}
-              >
-                <IconAlertTriangle
-                  size={16}
-                  color="var(--mantine-color-orange-7)"
-                />
+          <span key={o.id} className={classes.opBlock} style={{ "--op": o.color ?? undefined } as React.CSSProperties}>
+            <OperatorAvatar person={o} size={26} />
+            <span className={classes.opName}>{o.full_name}</span>
+            {conflict && (
+              <Tooltip label={`${he.shifts.constraintWarning}${conflict.reason ? `: ${conflict.reason}` : ""}`}>
+                <IconAlertTriangle size={16} className={classes.warn} style={{ marginInlineStart: "auto" }} />
               </Tooltip>
             )}
-          </Group>
+          </span>
         );
       })}
     </>
@@ -557,71 +579,33 @@ function LoadPanel({ board }: { board: Board }) {
   const rows = useMemo(() => {
     const m = new Map<
       string,
-      {
-        name: string;
-        photo: string | null;
-        color: string | null;
-        shifts: number;
-        hours: number;
-      }
+      { name: string; photo: string | null; color: string | null; shifts: number; hours: number }
     >();
     for (const s of board.shifts) {
-      const hours =
-        (new Date(s.ends_at).getTime() - new Date(s.starts_at).getTime()) /
-        3_600_000;
+      const hours = (new Date(s.ends_at).getTime() - new Date(s.starts_at).getTime()) / HOUR;
       for (const o of s.operators) {
-        const r = m.get(o.id) ?? {
-          name: o.full_name,
-          photo: o.photo_url,
-          color: o.color,
-          shifts: 0,
-          hours: 0,
-        };
+        const r = m.get(o.id) ?? { name: o.full_name, photo: o.photo_url, color: o.color, shifts: 0, hours: 0 };
         r.shifts += 1;
         r.hours += hours;
         m.set(o.id, r);
       }
     }
-    return [...m.values()].sort(
-      (a, b) => b.hours - a.hours || a.name.localeCompare(b.name),
-    );
+    return [...m.values()].sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name));
   }, [board.shifts]);
 
+  if (!rows.length) return null;
   return (
-    <Paper withBorder p="md">
-      <Title order={5} mb="sm">
-        {he.shifts.load}
-      </Title>
-      <Table verticalSpacing={4} fz="sm">
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{he.constraints.person}</Table.Th>
-            <Table.Th>{he.shifts.shiftsCount}</Table.Th>
-            <Table.Th>{he.shifts.hoursCount}</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {rows.map((r) => (
-            <Table.Tr key={r.name}>
-              <Table.Td>
-                <Group gap={6}>
-                  <OperatorAvatar
-                    person={{
-                      full_name: r.name,
-                      photo_url: r.photo,
-                      color: r.color,
-                    }}
-                    size={20}
-                  />
-                  {r.name}
-                </Group>
-              </Table.Td>
-              <Table.Td className="tabular">{r.shifts}</Table.Td>
-              <Table.Td className="tabular">{Math.round(r.hours)}</Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </Paper>
+    <div className={classes.load}>
+      <span className={classes.loadTitle}>{he.shifts.load}</span>
+      {rows.map((r) => (
+        <span key={r.name} className={classes.loadPill}>
+          <OperatorAvatar person={{ full_name: r.name, photo_url: r.photo, color: r.color }} size={24} />
+          {r.name}
+          <span className={classes.loadMeta}>
+            {he.shifts.perShifts(r.shifts)}, {he.shifts.perHours(Math.round(r.hours))}
+          </span>
+        </span>
+      ))}
+    </div>
   );
 }

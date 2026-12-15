@@ -27,7 +27,7 @@ export function PhotoSection({ person, canWrite }: { person: Person; canWrite: b
         {he.people.photo}
       </Text>
       <Group>
-        <Avatar src={person.photo_url} size={96} radius="md" color="cyan">
+        <Avatar src={person.photo_url} size={96} radius="md" color="night">
           {initials(person.full_name)}
         </Avatar>
         {canWrite && (

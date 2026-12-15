@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Stack, Text } from "@mantine/core";
 import { fmtDate, fmtTimeSec, fmtWeekday } from "../format";
 
 export function LiveClock() {
@@ -9,13 +8,13 @@ export function LiveClock() {
     return () => clearInterval(id);
   }, []);
   return (
-    <Stack gap={0} align="center">
-      <Text fw={700} size="xl" className="tabular" lh={1.1}>
-        {fmtTimeSec(now)}
-      </Text>
-      <Text size="xs" c="dimmed">
+    <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+      <span style={{ fontSize: 13, color: "var(--mb-bar-muted)" }}>
         {fmtWeekday(now)} <span className="tabular">{fmtDate(now)}</span>
-      </Text>
-    </Stack>
+      </span>
+      <span className="tabular" style={{ fontSize: 22, fontWeight: 600, lineHeight: 1 }}>
+        {fmtTimeSec(now)}
+      </span>
+    </div>
   );
 }

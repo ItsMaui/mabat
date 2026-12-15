@@ -1,4 +1,4 @@
-import { AppShell, Box, Group, UnstyledButton } from "@mantine/core";
+import { AppShell, UnstyledButton } from "@mantine/core";
 import { NavLink, Outlet } from "react-router-dom";
 import { NAV } from "../App";
 import { TopBar } from "./TopBar";
@@ -6,12 +6,12 @@ import classes from "./AppLayout.module.css";
 
 export function AppLayout() {
   return (
-    <AppShell header={{ height: 120 }} padding="md">
-      <AppShell.Header>
-        <Box h={76} className={classes.top}>
+    <AppShell header={{ height: 104 }} padding={0}>
+      <AppShell.Header className={classes.header} withBorder={false}>
+        <div className={classes.top}>
           <TopBar />
-        </Box>
-        <Group h={44} px="md" gap={4} className={classes.nav} wrap="nowrap">
+        </div>
+        <nav className={classes.nav}>
           {NAV.map((n) => (
             <UnstyledButton
               key={n.path}
@@ -20,13 +20,16 @@ export function AppLayout() {
               end={n.path === "/"}
               className={classes.link}
             >
+              <n.icon size={18} stroke={1.7} />
               {n.label}
             </UnstyledButton>
           ))}
-        </Group>
+        </nav>
       </AppShell.Header>
-      <AppShell.Main bg="gray.0">
-        <Outlet />
+      <AppShell.Main className={classes.main}>
+        <div className={classes.page}>
+          <Outlet />
+        </div>
       </AppShell.Main>
     </AppShell>
   );

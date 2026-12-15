@@ -1,21 +1,56 @@
+/* The shell is the night sky in both appearances: a dark indigo bar, navigation under it. */
+.header {
+  background: var(--mb-bar);
+  color: var(--mb-bar-ink);
+}
 .top {
-  border-block-end: 1px solid var(--mantine-color-gray-3);
+  height: 60px;
 }
 .nav {
+  height: 44px;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding-inline: 14px;
+  border-block-start: 1px solid var(--mb-bar-line);
   overflow-x: auto;
+  scrollbar-width: none;
 }
 .link {
-  padding-block: 8px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding-inline: 14px;
-  border-radius: var(--mantine-radius-sm);
+  font-family: Rubik, sans-serif;
   font-weight: 500;
+  font-size: 14px;
   white-space: nowrap;
-  color: var(--mantine-color-gray-7);
+  color: var(--mb-bar-muted);
+  transition: color 120ms;
 }
 .link:hover {
-  background: var(--mantine-color-gray-1);
+  color: var(--mb-bar-ink);
 }
 .link:global(.active) {
-  background: var(--mantine-color-cyan-light);
-  color: var(--mantine-color-cyan-8);
+  color: var(--mb-bar-ink);
+}
+/* the sun marks where you are */
+.link:global(.active)::after {
+  content: "";
+  position: absolute;
+  inset-inline: 10px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--mb-sun);
+}
+.main {
+  background: var(--mb-ground);
+  min-height: 100vh;
+}
+.page {
+  padding: 22px 24px 32px;
+  max-width: 1760px;
+  margin-inline: auto;
 }

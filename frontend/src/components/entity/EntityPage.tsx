@@ -83,7 +83,7 @@ export function EntityPage<T extends Row>({ config }: { config: EntityConfig<T> 
     <Stack gap="md">
       <Group justify="space-between">
         <Group gap="sm">
-          <Title order={3}>{config.title}</Title>
+          <Title order={2} fz={24}>{config.title}</Title>
           <Text c="dimmed" size="sm">
             {he.common.rows(visible.length)}
           </Text>

@@ -1,0 +1,40 @@
+/* Login: the night sky with the sun rising at the horizon, the form on it. */
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 40px 20px;
+  color: var(--mb-bar-ink);
+  background:
+    radial-gradient(120% 60% at 50% 115%, color-mix(in srgb, var(--mb-sun) 30%, transparent), transparent 60%),
+    var(--mb-bar);
+}
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.name {
+  font: 700 40px/1 Rubik, sans-serif;
+  margin-top: 6px;
+}
+.tagline {
+  color: var(--mb-bar-muted);
+  font-size: 14px;
+}
+.clock {
+  margin-top: 6px;
+}
+.card {
+  border: 1px solid var(--mb-line);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+.logos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

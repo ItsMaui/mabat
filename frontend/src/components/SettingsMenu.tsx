@@ -3,6 +3,7 @@ import { IconSettings } from "@tabler/icons-react";
 import { useNavigate } from "react-router-dom";
 import { useMe } from "../auth";
 import { he } from "../he";
+import classes from "./TopBar.module.css";
 
 const ITEMS = [
   { key: "descriptors", label: he.settings.descriptors },
@@ -20,8 +21,8 @@ export function SettingsMenu() {
     <Menu position="bottom-end" withArrow>
       <Menu.Target>
         <Tooltip label={he.topbar.settings}>
-          <ActionIcon variant="subtle" size="lg" aria-label={he.topbar.settings}>
-            <IconSettings />
+          <ActionIcon variant="subtle" size="lg" aria-label={he.topbar.settings} className={classes.tool}>
+            <IconSettings size={20} stroke={1.7} />
           </ActionIcon>
         </Tooltip>
       </Menu.Target>

@@ -41,7 +41,7 @@ export function usePeopleConfig(canWrite: boolean): EntityConfig<Person> {
       {
         key: "category",
         render: (p) => (
-          <Badge variant="light" color={p.category === "shift_operator" ? "cyan" : "gray"}>
+          <Badge variant="light" color={p.category === "shift_operator" ? "night" : "gray"}>
             {he.enums.category[p.category]}
           </Badge>
         ),

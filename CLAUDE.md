@@ -25,7 +25,7 @@ This document is the single source of truth for building the system. Companion f
 | DB | PostgreSQL 16 | Schema ready; triggers for audit |
 | Backend | Python 3.12 + FastAPI + SQLAlchemy 2 + Alembic | Phase 2 needs `python-pptx` (daily order) and `OR-Tools` (shift scheduler) |
 | Frontend | React 18 + Vite + TypeScript + TanStack Query + React Router | Simple, bundles fully offline |
-| UI | Mantine 7 (native RTL via `DirectionProvider`), Tabler icons, Heebo font from `@fontsource` (bundled) | No Tailwind — Mantine covers styling; CSS modules for the rest |
+| UI | Mantine 7 (native RTL via `DirectionProvider`), Tabler icons, Rubik (headings, numbers) + Assistant (text) from `@fontsource` (bundled) | No Tailwind — Mantine covers styling; CSS modules for the rest |
 | Auth | Personal user per person, username + password (bcrypt), JWT in httpOnly cookie | Must work offline, no SSO dependency |
 | PDF export | Browser print CSS first (no system deps); WeasyPrint only if needed | |
 | Deploy | Docker Compose (db + api + web/nginx) | Easy to move into closed network (`docker save`/`load`) |
@@ -34,6 +34,7 @@ This document is the single source of truth for building the system. Companion f
 - `db/schema.sql` is the readable DDL reference; migration `0001` applies it verbatim. Later DB changes = new Alembic migration **and** update `schema.sql`.
 - ORM classes in `backend/app/models.py` only *map* tables; they never create them.
 - Writes go through the `AuditedSession` dependency, which sets `app.user_id` / `app.shift_id` on every transaction (`set_config(..., true)` = `SET LOCAL`) in an `after_begin` hook.
+- Design: "day and night" (see `DESIGN.md`). Theme in `frontend/src/theme.ts`, shell/board tokens (`--mb-*`) in `global.css`. Appearance is light by day and dark after sunset (computed locally, `sun.ts`), or pinned per workstation from the top bar.
 - UI strings only in `frontend/src/he.ts`. Date/time only through `frontend/src/format.ts`.
 - Python `datetime` subtraction in the same zone is wall-clock; convert to UTC for real durations (DST).
 - API errors: `{"detail": {"code", "field", "params"?}}` (`params` fill `{name}`-style placeholders); codes map to Hebrew in `he.ts → errors`. DB unique/FK/check violations are translated centrally (`app/errors.py`, constraint → field map).

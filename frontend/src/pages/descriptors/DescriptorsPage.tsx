@@ -50,7 +50,7 @@ export function DescriptorsPage() {
   const Page = PAGES[kind];
   return (
     <Stack>
-      <Tabs value={kind} onChange={(v) => v && navigate(`/descriptors/${v}`)} variant="outline">
+      <Tabs value={kind} onChange={(v) => v && navigate(`/descriptors/${v}`)}>
         <Tabs.List>
           {KINDS.map((k) => (
             <Tabs.Tab key={k.key} value={k.key}>

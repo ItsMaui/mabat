@@ -31,14 +31,14 @@ export function UserMenu() {
       <Menu.Target>
         <UnstyledButton>
           <Group gap={8} wrap="nowrap">
-            <Avatar src={me.person.photo_url} color="cyan" radius="xl" size="md">
+            <Avatar src={me.person.photo_url} color="night.5" variant="filled" radius="xl" size={34}>
               {initials(me.person.full_name)}
             </Avatar>
             <div>
-              <Text size="sm" fw={500} lh={1.2}>
+              <Text size="sm" fw={600} lh={1.2} c="var(--mb-bar-ink)">
                 {me.person.full_name}
               </Text>
-              <Text size="xs" c="dimmed">
+              <Text size="xs" c="var(--mb-bar-muted)">
                 {me.person.rank}
                 {me.is_admin && ` · ${he.topbar.admin}`}
               </Text>

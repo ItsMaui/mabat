@@ -8,16 +8,26 @@ import { DescriptorsPage } from "./pages/descriptors/DescriptorsPage";
 import { ShiftsPage } from "./pages/shifts/ShiftsPage";
 import { ApprovalRulesPage, RequireAdmin, ShiftSettingsPage, UsersPage } from "./pages/settings/SettingsPages";
 import { he } from "./he";
+import {
+  IconAlertTriangle,
+  IconArrowsExchange,
+  IconCalendarWeek,
+  IconDatabase,
+  IconFileText,
+  IconHistory,
+  IconLayoutDashboard,
+  IconTool,
+} from "@tabler/icons-react";
 
 export const NAV = [
-  { path: "/", label: he.nav.dashboard },
-  { path: "/works", label: he.nav.works },
-  { path: "/incidents", label: he.nav.incidents },
-  { path: "/orders", label: he.nav.orders },
-  { path: "/shifts", label: he.nav.shifts },
-  { path: "/handover", label: he.nav.handover },
-  { path: "/descriptors", label: he.nav.descriptors },
-  { path: "/audit", label: he.nav.audit },
+  { path: "/", icon: IconLayoutDashboard, label: he.nav.dashboard },
+  { path: "/works", icon: IconTool, label: he.nav.works },
+  { path: "/incidents", icon: IconAlertTriangle, label: he.nav.incidents },
+  { path: "/orders", icon: IconFileText, label: he.nav.orders },
+  { path: "/shifts", icon: IconCalendarWeek, label: he.nav.shifts },
+  { path: "/handover", icon: IconArrowsExchange, label: he.nav.handover },
+  { path: "/descriptors", icon: IconDatabase, label: he.nav.descriptors },
+  { path: "/audit", icon: IconHistory, label: he.nav.audit },
 ] as const;
 
 export function App() {

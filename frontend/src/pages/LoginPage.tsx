@@ -1,9 +1,18 @@
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Center, Image, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Button, Image, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "../api";
 import { useLogin, useMe } from "../auth";
+import { BrandMark } from "../components/BrandMark";
+import { LiveClock } from "../components/LiveClock";
 import { he } from "../he";
+import classes from "./LoginPage.module.css";
+
+const LOGOS = [
+  { src: "/assets/logos/tikshuv-pzn.svg", alt: he.logos.tikshuvPzn },
+  { src: "/assets/logos/matkap-north.svg", alt: he.logos.matkapNorth },
+  { src: "/assets/logos/pzn.svg", alt: he.logos.pzn },
+];
 
 export function LoginPage() {
   const { data: me } = useMe();
@@ -25,20 +34,19 @@ export function LoginPage() {
     login.error && (login.error instanceof ApiError && login.error.status === 401 ? he.login.invalid : he.login.error);
 
   return (
-    <Center mih="100vh" bg="gray.1">
-      <Paper withBorder shadow="sm" p="xl" w={380}>
+    <div className={classes.page}>
+      <div className={classes.brand}>
+        <BrandMark size={56} />
+        <div className={classes.name}>{he.app.name}</div>
+        <div className={classes.tagline}>{he.app.tagline}</div>
+        <div className={classes.clock}>
+          <LiveClock />
+        </div>
+      </div>
+      <Paper className={classes.card} p={32} w={400}>
         <form onSubmit={submit}>
           <Stack>
-            <Stack gap={4} align="center">
-              <Image src="/assets/logos/mabat.svg" alt={he.app.name} w={64} h={64} />
-              <Title order={1}>{he.app.name}</Title>
-              <Text size="sm" c="dimmed" ta="center">
-                {he.app.tagline}
-              </Text>
-            </Stack>
-            <Title order={4} ta="center">
-              {state.switching ? he.login.switchTitle : he.login.title}
-            </Title>
+            <Title order={3}>{state.switching ? he.login.switchTitle : he.login.title}</Title>
             {error && <Alert color="red">{error}</Alert>}
             <TextInput
               label={he.login.username}
@@ -48,6 +56,7 @@ export function LoginPage() {
               autoFocus
               required
               dir="ltr"
+              size="md"
             />
             <PasswordInput
               label={he.login.password}
@@ -56,13 +65,22 @@ export function LoginPage() {
               autoComplete="current-password"
               required
               dir="ltr"
+              size="md"
             />
-            <Button type="submit" loading={login.isPending} fullWidth>
+            <Button type="submit" loading={login.isPending} fullWidth size="md" mt="xs">
               {he.login.submit}
             </Button>
           </Stack>
         </form>
       </Paper>
-    </Center>
+      <div className={classes.logos}>
+        {LOGOS.map((l) => (
+          <Image key={l.src} src={l.src} alt={l.alt} w={36} h={36} />
+        ))}
+        <Text size="xs" c="var(--mb-bar-muted)">
+          {LOGOS.map((l) => l.alt).join(" · ")}
+        </Text>
+      </div>
+    </div>
   );
 }

@@ -1,9 +1,88 @@
+/* Design tokens of the "day and night" direction. Mantine components follow the theme (theme.ts);
+   these cover the shell and the board, which have their own surfaces. */
+:root {
+  --mb-ground: #eceff6;
+  --mb-surface: #ffffff;
+  --mb-surface-2: #f4f6fb;
+  --mb-sunk: #e6e9f2;
+  --mb-line: #e1e5ef;
+  --mb-line-2: #c9cfdf;
+  --mb-ink: #151a33;
+  --mb-ink-2: #3a4160;
+  --mb-muted: #6a7192;
+  /* shell: night sky */
+  --mb-bar: #1c2350;
+  --mb-bar-2: #232b5e;
+  --mb-bar-ink: #eef0fb;
+  --mb-bar-muted: #a9b0d8;
+  --mb-bar-line: #323b75;
+  /* sun: "now", today */
+  --mb-sun: #ef9f2b;
+  --mb-sun-soft: #fff6e6;
+  --mb-sun-ink: #8a4f00;
+  /* time of day */
+  --mb-dawn: #f6c27a;
+  --mb-day: #f5d48c;
+  --mb-dusk: #b08bc6;
+  --mb-night: #2b3478;
+  /* operator blocks: color mixed into the surface */
+  --mb-chip-mix: 16%;
+  /* states */
+  --mb-warn: #a85a00;
+  --mb-warn-bg: #fff3e2;
+  --mb-warn-line: #e7a54b;
+  --mb-shadow: 0 1px 2px rgba(21, 26, 51, 0.06), 0 1px 1px rgba(21, 26, 51, 0.04);
+}
+[data-mantine-color-scheme="dark"] {
+  --mb-ground: #0d1022;
+  --mb-surface: #151933;
+  --mb-surface-2: #1a1f3c;
+  --mb-sunk: #111429;
+  --mb-line: #252a4a;
+  --mb-line-2: #343a62;
+  --mb-ink: #e8eaf7;
+  --mb-ink-2: #c6cae6;
+  --mb-muted: #949bc0;
+  --mb-bar: #090c1c;
+  --mb-bar-2: #0f1329;
+  --mb-bar-ink: #e8eaf7;
+  --mb-bar-muted: #8f96bf;
+  --mb-bar-line: #20254a;
+  --mb-sun: #f3b34f;
+  --mb-sun-soft: rgba(243, 179, 79, 0.07);
+  --mb-sun-ink: #f6c574;
+  --mb-dawn: #c99654;
+  --mb-day: #c9a55a;
+  --mb-dusk: #8a6aa0;
+  --mb-night: #3a46a0;
+  --mb-chip-mix: 26%;
+  --mb-warn: #f3be6c;
+  --mb-warn-bg: rgba(243, 179, 79, 0.09);
+  --mb-warn-line: #a8783a;
+  --mb-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
 html,
 body {
   margin: 0;
+  background: var(--mb-ground);
+}
+h1, h2, h3, h4, h5, h6 {
+  letter-spacing: 0;
+}
+:focus-visible {
+  outline: 2px solid var(--mb-sun);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 /* Digits in times/dates should not jitter as they tick */
 .tabular {
+  font-family: Rubik, Assistant, sans-serif;
   font-variant-numeric: tabular-nums;
   direction: ltr;
   unicode-bidi: isolate;

@@ -90,7 +90,7 @@ export function DaySchemeMenu({ board, day }: { board: Board; day: string }) {
               data-disabled={started || undefined}
               aria-label={he.shifts.dayScheme}
             >
-              <Text size="xs" c={current ? "dark.4" : "dimmed"} span>
+              <Text size="xs" inherit span>
                 {current || he.shifts.noScheme}
               </Text>
               {!started && <IconChevronDown size={12} />}

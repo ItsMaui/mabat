@@ -7,7 +7,7 @@ import { he } from "../../he";
 
 const HIDDEN = new Set(["id", "created_at", "updated_at", "password_hash"]);
 const ICONS = { insert: IconPlus, update: IconEdit, delete: IconTrash, system: IconServer };
-const COLORS = { insert: "teal", update: "cyan", delete: "red", system: "orange" };
+const COLORS = { insert: "teal", update: "night", delete: "red", system: "orange" };
 
 function formatValue(field: string, value: unknown, refs: Record<string, string>): string {
   if (value === null || value === undefined || value === "") return "—";

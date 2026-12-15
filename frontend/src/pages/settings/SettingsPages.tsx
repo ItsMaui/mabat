@@ -85,7 +85,7 @@ function useRulesConfig(): EntityConfig<ApprovalRule> {
 export function ApprovalRulesPage() {
   return (
     <Stack>
-      <Alert icon={<IconInfoCircle />} color="cyan" variant="light">
+      <Alert icon={<IconInfoCircle />} color="night" variant="light">
         {he.rules.explain}
       </Alert>
       <EntityPage config={useRulesConfig()} />
@@ -163,7 +163,7 @@ function ShiftTypes() {
 
 export function ShiftSettingsPage() {
   return (
-    <Tabs defaultValue="types" variant="outline">
+    <Tabs defaultValue="types">
       <Tabs.List mb="md">
         <Tabs.Tab value="types">{he.shiftSettings.types}</Tabs.Tab>
         <Tabs.Tab value="schemes">{he.shiftSettings.schemes}</Tabs.Tab>

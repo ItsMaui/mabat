@@ -1,9 +1,13 @@
-import { Divider, Group, Image, Stack, Text, Title, Tooltip } from "@mantine/core";
+import { ActionIcon, Image, Menu, Tooltip } from "@mantine/core";
+import { IconCheck, IconMoon, IconSun, IconSunMoon } from "@tabler/icons-react";
+import { useAppearance, type Appearance } from "../dayNight";
 import { he } from "../he";
+import { BrandMark } from "./BrandMark";
 import { CurrentShift } from "./CurrentShift";
 import { LiveClock } from "./LiveClock";
 import { SettingsMenu } from "./SettingsMenu";
 import { UserMenu } from "./UserMenu";
+import classes from "./TopBar.module.css";
 
 const LOGOS = [
   { src: "/assets/logos/tikshuv-pzn.svg", alt: he.logos.tikshuvPzn },
@@ -13,36 +17,67 @@ const LOGOS = [
 
 export function TopBar() {
   return (
-    <Group h="100%" px="md" justify="space-between" wrap="nowrap" gap="lg">
-      <Group gap="sm" wrap="nowrap">
-        <Image src="/assets/logos/mabat.svg" alt={he.app.name} w={44} h={44} />
-        <Stack gap={0}>
-          <Title order={2} lh={1}>
-            {he.app.name}
-          </Title>
-          <Text size="xs" c="dimmed">
-            {he.app.tagline}
-          </Text>
-        </Stack>
-        <Divider orientation="vertical" mx={4} />
-        <Group gap={6} wrap="nowrap" visibleFrom="lg">
-          {LOGOS.map((l) => (
-            <Tooltip key={l.src} label={l.alt}>
-              <Image src={l.src} alt={l.alt} w={36} h={36} />
-            </Tooltip>
-          ))}
-        </Group>
-      </Group>
+    <div className={classes.bar}>
+      <div className={classes.brand}>
+        <BrandMark size={30} />
+        <div>
+          <div className={classes.name}>{he.app.name}</div>
+          <div className={classes.tagline}>{he.app.tagline}</div>
+        </div>
+      </div>
+      <span className={classes.sep} />
+      <div className={classes.logos}>
+        {LOGOS.map((l) => (
+          <Tooltip key={l.src} label={l.alt}>
+            <Image src={l.src} alt={l.alt} w={30} h={30} />
+          </Tooltip>
+        ))}
+      </div>
 
-      <Group gap="xl" wrap="nowrap" style={{ minWidth: 0 }}>
-        <CurrentShift />
+      <div className={classes.end}>
         <LiveClock />
-      </Group>
-
-      <Group gap="sm" wrap="nowrap">
-        <SettingsMenu />
+        <CurrentShift />
+        <div className={classes.tools}>
+          <AppearanceMenu />
+          <SettingsMenu />
+        </div>
         <UserMenu />
-      </Group>
-    </Group>
+      </div>
+    </div>
+  );
+}
+
+const APPEARANCES: { value: Appearance; label: string; icon: typeof IconSun }[] = [
+  { value: "auto", label: he.topbar.appearanceAuto, icon: IconSunMoon },
+  { value: "light", label: he.topbar.appearanceLight, icon: IconSun },
+  { value: "dark", label: he.topbar.appearanceDark, icon: IconMoon },
+];
+
+function AppearanceMenu() {
+  const { appearance, setAppearance } = useAppearance();
+  const Current = APPEARANCES.find((a) => a.value === appearance)!.icon;
+  return (
+    <Menu position="bottom-end" withArrow>
+      <Menu.Target>
+        <Tooltip label={he.topbar.appearance}>
+          <ActionIcon variant="subtle" size="lg" className={classes.tool} aria-label={he.topbar.appearance}>
+            <Current size={20} stroke={1.7} />
+          </ActionIcon>
+        </Tooltip>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Label>{he.topbar.appearance}</Menu.Label>
+        {APPEARANCES.map((a) => (
+          <Menu.Item
+            key={a.value}
+            leftSection={<a.icon size={16} />}
+            rightSection={appearance === a.value ? <IconCheck size={14} /> : null}
+            onClick={() => setAppearance(a.value)}
+          >
+            {a.label}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
   );
 }

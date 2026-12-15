@@ -1,13 +1,28 @@
-import { Paper, Text, Title } from "@mantine/core";
+import { Stack, Text, ThemeIcon, Title } from "@mantine/core";
+import { IconHammer } from "@tabler/icons-react";
 import { he } from "../he";
 
 export function PlaceholderPage({ title }: { title: string }) {
   return (
-    <Paper p="xl" withBorder>
-      <Title order={3} mb="xs">
+    <Stack gap="md">
+      <Title order={2} fz={24}>
         {title}
       </Title>
-      <Text c="dimmed">{he.common.comingSoon}</Text>
-    </Paper>
+      <Stack
+        align="center"
+        gap="xs"
+        py={64}
+        style={{
+          background: "var(--mb-surface)",
+          border: "1px dashed var(--mb-line-2)",
+          borderRadius: 12,
+        }}
+      >
+        <ThemeIcon variant="light" size={48} radius="xl">
+          <IconHammer size={24} stroke={1.6} />
+        </ThemeIcon>
+        <Text c="dimmed">{he.common.comingSoon}</Text>
+      </Stack>
+    </Stack>
   );
 }
