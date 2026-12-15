@@ -8,3 +8,8 @@ body {
   direction: ltr;
   unicode-bidi: isolate;
 }
+/* ...but in a table cell keep the RTL column alignment, so values sit under their header */
+td.tabular,
+th.tabular {
+  text-align: right;
+}

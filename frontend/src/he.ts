@@ -256,6 +256,8 @@ export const he = {
     assignment_overlap: "{name} כבר משובץ/ת במשמרת חופפת ({shift}, {date})",
     scheme_empty: "לתצורה אין סוגי משמרות פעילים",
     day_started: "המשמרות של היום כבר התחילו – אי אפשר לשנות תצורה",
+    day_scheme_unresolved: "התצורה החדשה חופפת למשמרות ביום סמוך – יש לבחור מה לעשות בכל משמרת חופפת",
+    day_scheme_cannot_replace: "משמרת {shift} ב-{date} כבר התחילה או שיש לה חפיפה – אפשר רק להשאיר אותה",
     day_scheme_overlap: "התצורה חופפת למשמרת {shift} ב-{date}. יש לפנות אותה או לשנות קודם את היום הסמוך",
     shift_has_operators: "יש להסיר את הסמב\"צים לפני מחיקת המשמרת",
     shift_has_handover: "למשמרת יש דו\"ח חפיפה — אי אפשר למחוק",

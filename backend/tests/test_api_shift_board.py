@@ -116,38 +116,59 @@ def test_constraint_naive_time_is_israel_time(client):
 def test_day_scheme_per_day(client):
     login(client, "noa")
     day = FAR + timedelta(days=14)  # Sunday, empty
-    s888, s1212 = _scheme(client, "8-8-8")["id"], _scheme(client, "12-12")["id"]
+    s888, s1212, s1288 = (_scheme(client, n)["id"] for n in ("8-8-8", "12-12", "12-8-8"))
+    put = lambda d, sid, res=None: client.put("/api/shifts/day-scheme", json={  # noqa: E731
+        "day": str(day + timedelta(days=d)), "scheme_id": sid, "resolutions": res or {}})
     for i in range(3):
-        r = client.put("/api/shifts/day-scheme", json={"day": str(day + timedelta(days=i)), "scheme_id": s888})
+        r = put(i, s888)
         assert r.json() == {"created": 3, "removed_shifts": 0, "removed_assignments": 0, "removed_neighbors": 0,
-                            "skipped_covered": 0}
-    # assign someone on Monday, then switch Monday to 12-12
-    b = client.get(f"/api/shifts/week?start={day}").json()
-    monday = [s for s in b["shifts"] if s["day"] == str(day + timedelta(days=1))]
-    op = _operators(client)[0]
-    assert client.put(f"/api/shifts/{monday[0]['id']}/assignments", json={"person_ids": [op["id"]]}).status_code == 200
-    r = client.put("/api/shifts/day-scheme", json={"day": str(day + timedelta(days=1)), "scheme_id": s1212})
-    # Tuesday's empty 8-8-8 night (00-08) lies inside Monday's 12-12 night (20-08) -> removed
+                            "moved_operators": 0}
+    week = lambda: client.get(f"/api/shifts/week?start={day}").json()  # noqa: E731
+    ops = _operators(client)
+
+    # Monday -> 12-12: Monday's own assignment goes; Tuesday's empty night (00-08) under the new
+    # 12-12 night (20-08) is removed automatically
+    monday = [s for s in week()["shifts"] if s["day"] == str(day + timedelta(days=1))]
+    client.put(f"/api/shifts/{monday[0]['id']}/assignments", json={"person_ids": [ops[0]["id"]]})
+    r = put(1, s1212)
     assert r.json() == {"created": 2, "removed_shifts": 3, "removed_assignments": 1, "removed_neighbors": 1,
-                        "skipped_covered": 0}
-    b = client.get(f"/api/shifts/week?start={day}").json()
-    assert {c["scheme_name"] for c in b["columns"]} == {"8-8-8", "12-12"}
-    assert len(b["shifts"]) == 3 + 2 + 2
-    # 12-8-8 on Sunday: its night (21:00-09:00) overlaps Monday's 12-12 morning -> refused, nothing changed
-    r = client.put("/api/shifts/day-scheme", json={"day": str(day), "scheme_id": _scheme(client, "12-8-8")["id"]})
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "day_scheme_overlap"
-    assert len(client.get(f"/api/shifts/week?start={day}").json()["shifts"]) == 7
-    # re-applying 8-8-8 on Tuesday: its night 00-08 is already covered by Monday's 12-12 night -> skipped
-    r = client.put("/api/shifts/day-scheme", json={"day": str(day + timedelta(days=2)), "scheme_id": s888})
-    assert r.json() == {"created": 2, "removed_shifts": 2, "removed_assignments": 0, "removed_neighbors": 0,
-                        "skipped_covered": 1}
-    # back to 8-8-8 on Monday: Monday's 12-12 is replaced, Tuesday's night stays missing (shown as a gap)
-    r = client.put("/api/shifts/day-scheme", json={"day": str(day + timedelta(days=1)), "scheme_id": s888})
-    assert r.json()["created"] == 3
+                        "moved_operators": 0}
+    assert {c["scheme_name"] for c in week()["columns"]} == {"8-8-8", "12-12"}
+
+    # Tuesday back to 8-8-8: its night is already covered by Monday's -> only morning + noon
+    plan = client.post("/api/shifts/day-scheme/preview", json={"day": str(day + timedelta(days=2)),
+                                                              "scheme_id": s888}).json()
+    assert plan["to_create"] == ["בוקר", "צהריים"] and plan["skipped_covered"] == ["לילה"]
+    assert put(2, s888).json()["created"] == 2
+
+    # Monday's 12-12 night with an operator; Monday -> 12-8-8 makes its night 21-09 overlap Tuesday's
+    # morning 08-16 (assigned) -> a conflict that needs a decision
+    b = week()
+    tue_morning = next(s for s in b["shifts"] if s["day"] == str(day + timedelta(days=2)))
+    client.put(f"/api/shifts/{tue_morning['id']}/assignments", json={"person_ids": [ops[1]["id"]]})
+    plan = client.post("/api/shifts/day-scheme/preview", json={"day": str(day + timedelta(days=1)),
+                                                              "scheme_id": s1288}).json()
+    assert [c["shift_id"] for c in plan["conflicts"]] == [tue_morning["id"]]
+    assert plan["conflicts"][0]["new_type_names"] == ["לילה"] and plan["conflicts"][0]["can_replace"]
+    # no decision -> refused, nothing changed
+    r = put(1, s1288)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "day_scheme_unresolved"
+    assert len(week()["shifts"]) == 3 + 2 + 2
+    # keep Tuesday's morning -> Monday's 12-8-8 night is not created
+    r = put(1, s1288, {tue_morning["id"]: "keep"})
+    assert r.json()["created"] == 2
+    # back to 12-12 (no conflict: its night ends 08:00) and then 12-8-8 again, moving the operator
+    assert put(1, s1212).status_code == 200
+    r = put(1, s1288, {tue_morning["id"]: "move"})
+    assert r.json() | {} == {"created": 3, "removed_shifts": 2, "removed_assignments": 1, "removed_neighbors": 1,
+                             "moved_operators": 1}
+    night = next(s for s in week()["shifts"] if s["day"] == str(day + timedelta(days=1)) and
+                 s["starts_at"].endswith("18:00:00Z"))  # 21:00 Israel
+    assert [o["id"] for o in night["operators"]] == [ops[1]["id"]]
+
     # a day that already started cannot change
     r = client.put("/api/shifts/day-scheme", json={"day": str(date.today() - timedelta(days=1)), "scheme_id": s888})
     assert r.status_code == 409 and r.json()["detail"]["code"] == "day_started"
     # a scheme that overlaps itself (12-8-8 morning 09-17 / noon 13-21) on a free day
-    r = client.put("/api/shifts/day-scheme", json={"day": str(day + timedelta(days=4)),
-                                                   "scheme_id": _scheme(client, "12-8-8")["id"]})
+    r = put(4, s1288)
     assert r.status_code == 200 and r.json()["created"] == 3

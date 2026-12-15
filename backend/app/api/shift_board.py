@@ -7,7 +7,7 @@ from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import delete, exists, or_, select
 from sqlalchemy.orm import Session
-from typing import Annotated
+from typing import Annotated, Literal
 
 from app.config import TZ
 from app.crud import get_or_404
@@ -184,19 +184,55 @@ class DaySchemeIn(BaseModel):
     scheme_id: uuid.UUID
 
 
+Resolution = Literal["keep", "replace", "move"]
+
+
+class DaySchemeApply(DaySchemeIn):
+    # per conflicting adjacent shift: keep it (the overlapping new shift is not created), replace it
+    # (delete it with its assignments) or move its operators onto the new shift
+    resolutions: dict[uuid.UUID, Resolution] = {}
+
+
+class DayConflict(BaseModel):
+    shift_id: uuid.UUID
+    type_name: str
+    day: date
+    starts_at: datetime
+    ends_at: datetime
+    operators: list[PersonBrief]
+    new_type_names: list[str]  # the new shifts it overlaps
+    can_replace: bool  # false once it started or has a handover: only "keep"
+
+
+class DaySchemePlan(BaseModel):
+    to_create: list[str]
+    skipped_covered: list[str]  # already covered by an adjacent day's shift
+    removed_shifts: int  # the day's current shifts
+    removed_assignments: int
+    auto_removed: int  # adjacent empty shifts fully covered by a new one
+    conflicts: list[DayConflict]
+
+
 class DaySchemeOut(BaseModel):
     created: int
     removed_shifts: int
     removed_assignments: int
-    skipped_covered: int  # new shifts not created: an adjacent day's shift already covers them
-    removed_neighbors: int  # empty shifts of adjacent days fully covered by the new ones
+    removed_neighbors: int
+    moved_operators: int
 
 
-@router.put("/day-scheme", response_model=DaySchemeOut)
-def set_day_scheme(body: DaySchemeIn, session: AuditedSession, _: CurrentUser) -> DaySchemeOut:
-    """Rebuild one day's shifts from a scheme, so each day can use its own scheme (e.g. Monday 8-8-8,
-    Tuesday 12-12). Only for a day whose shifts have not started; its assignments are removed."""
-    scheme = get_or_404(session, ShiftScheme, body.scheme_id)
+class _Plan:
+    def __init__(self) -> None:
+        self.old: list[Shift] = []
+        self.new: list[tuple[ShiftType, datetime, datetime]] = []
+        self.covered: list[ShiftType] = []
+        self.auto: dict[uuid.UUID, Shift] = {}
+        self.conflicts: dict[uuid.UUID, tuple[Shift, list[ShiftType], bool]] = {}
+
+
+def _plan_day(session: Session, day: date, scheme_id: uuid.UUID) -> _Plan:
+    """What rebuilding `day` from a scheme would do. Read-only."""
+    scheme = get_or_404(session, ShiftScheme, scheme_id)
     if not scheme.is_active:
         raise api_error(status.HTTP_409_CONFLICT, "inactive_reference", "scheme_id")
     types = list(session.scalars(select(ShiftType).where(ShiftType.scheme_id == scheme.id, ShiftType.is_active)
@@ -204,50 +240,119 @@ def set_day_scheme(body: DaySchemeIn, session: AuditedSession, _: CurrentUser) -
     if not types:
         raise api_error(status.HTTP_409_CONFLICT, "scheme_empty", "scheme_id")
 
-    lo, hi = local_midnight(body.day), local_midnight(body.day + timedelta(days=1))
-    old = list(session.scalars(select(Shift).where(Shift.starts_at >= lo, Shift.starts_at < hi)).unique())
+    plan = _Plan()
     now = datetime.now(TZ)
-    if any(s.starts_at <= now for s in old) or (not old and hi <= now):
+    lo, hi = local_midnight(day), local_midnight(day + timedelta(days=1))
+    plan.old = list(session.scalars(select(Shift).where(Shift.starts_at >= lo, Shift.starts_at < hi)
+                                    .order_by(Shift.starts_at)).unique())
+    if any(s.starts_at <= now for s in plan.old) or (not plan.old and hi <= now):
         raise api_error(status.HTTP_409_CONFLICT, "day_started", "day")
-    if _handover_shift_ids(session, [s.id for s in old]):
+    if _handover_shift_ids(session, [s.id for s in plan.old]):
         raise api_error(status.HTTP_409_CONFLICT, "shift_has_handover", "day")
+    old_ids = [s.id for s in plan.old]
 
-    removed_assignments = sum(len(s.assignments) for s in old)
-    for s in old:
+    for t in types:
+        starts_at, ends_at = shift_bounds(day, t.start_time, t.end_time)
+        if starts_at <= now:
+            raise api_error(status.HTTP_409_CONFLICT, "day_started", "day")
+        others = list(session.scalars(select(Shift).where(
+            Shift.starts_at < ends_at, Shift.ends_at > starts_at, Shift.id.not_in(old_ids))).unique())
+        if any(o.starts_at <= starts_at and o.ends_at >= ends_at for o in others):
+            plan.covered.append(t)  # e.g. an 8-8-8 night after a 12-12 day
+            continue
+        plan.new.append((t, starts_at, ends_at))
+        for o in others:
+            free = o.starts_at > now and not _handover_shift_ids(session, [o.id])
+            if free and not o.assignments and starts_at <= o.starts_at and o.ends_at <= ends_at:
+                plan.auto[o.id] = o  # redundant empty shift under the new one
+                continue
+            if o.id in plan.conflicts:
+                plan.conflicts[o.id][1].append(t)
+            else:
+                plan.conflicts[o.id] = (o, [t], free)
+    return plan
+
+
+def _plan_out(plan: _Plan) -> DaySchemePlan:
+    conflicts = [
+        DayConflict(shift_id=o.id, type_name=o.shift_type.name, day=o.starts_at.astimezone(TZ).date(),
+                    starts_at=o.starts_at, ends_at=o.ends_at,
+                    operators=[person_brief(a.person) for a in o.assignments],
+                    new_type_names=[t.name for t in ts], can_replace=free)
+        for o, ts, free in sorted(plan.conflicts.values(), key=lambda c: c[0].starts_at)
+    ]
+    return DaySchemePlan(to_create=[t.name for t, _, _ in plan.new], skipped_covered=[t.name for t in plan.covered],
+                         removed_shifts=len(plan.old), removed_assignments=sum(len(s.assignments) for s in plan.old),
+                         auto_removed=len(plan.auto), conflicts=conflicts)
+
+
+@router.post("/day-scheme/preview", response_model=DaySchemePlan)
+def preview_day_scheme(body: DaySchemeIn, session: DbSession, _: CurrentUser) -> DaySchemePlan:
+    return _plan_out(_plan_day(session, body.day, body.scheme_id))
+
+
+@router.put("/day-scheme", response_model=DaySchemeOut)
+def set_day_scheme(body: DaySchemeApply, session: AuditedSession, _: CurrentUser) -> DaySchemeOut:
+    """Rebuild one day's shifts from a scheme, so each day can use its own scheme (e.g. Monday 8-8-8,
+    Tuesday 12-12). Only for a day whose shifts have not started; its assignments are removed.
+    Every overlap with an adjacent day's shift needs a resolution, otherwise nothing changes."""
+    plan = _plan_day(session, body.day, body.scheme_id)
+
+    skip: set[uuid.UUID] = set()  # new shift types not created
+    drop: list[Shift] = list(plan.old) + list(plan.auto.values())
+    moves: list[tuple[Shift, list[ShiftType]]] = []
+    for sid, (o, ts, free) in plan.conflicts.items():
+        res = body.resolutions.get(sid)
+        if res is None:
+            raise api_error(status.HTTP_409_CONFLICT, "day_scheme_unresolved", "resolutions")
+        if res == "keep":
+            skip.update(t.id for t in ts)
+            continue
+        if not free:
+            raise api_error(status.HTTP_409_CONFLICT, "day_scheme_cannot_replace", "resolutions",
+                            shift=o.shift_type.name, date=o.starts_at.astimezone(TZ).strftime("%d/%m/%Y"))
+        drop.append(o)
+        if res == "move":
+            moves.append((o, ts))
+
+    moved_people = [(a.person, ts) for o, ts in moves for a in o.assignments]
+    removed_assignments = sum(len(s.assignments) for s in drop)
+    for s in drop:
         session.delete(s)  # assignments cascade (audited by the DB trigger)
     session.flush()
 
-    removed_neighbors = skipped_covered = 0
-    new_ids: list[uuid.UUID] = []
-    for t in types:
-        starts_at, ends_at = shift_bounds(body.day, t.start_time, t.end_time)
-        if starts_at <= now:
-            session.rollback()
-            raise api_error(status.HTTP_409_CONFLICT, "day_started", "day")
-        if session.scalar(select(exists().where(Shift.starts_at <= starts_at, Shift.ends_at >= ends_at))):
-            skipped_covered += 1  # already covered by an adjacent day's shift (e.g. 8-8-8 night after a 12-12 day)
+    created: dict[uuid.UUID, Shift] = {}
+    for t, starts_at, ends_at in plan.new:
+        if t.id in skip:
             continue
-        clashes = select(Shift).where(Shift.starts_at < ends_at, Shift.ends_at > starts_at, Shift.id.not_in(new_ids))
-        for clash in session.scalars(clashes).unique():
-            # A neighbouring day's empty shift that the new one fully covers is redundant (e.g. Tuesday's
-            # 8-8-8 night 00:00-08:00 under Monday's 12-12 night 20:00-08:00): remove it. Anything else blocks.
-            covered = starts_at <= clash.starts_at and clash.ends_at <= ends_at
-            if (covered and not clash.assignments and clash.starts_at > now
-                    and not _handover_shift_ids(session, [clash.id])):
-                session.delete(clash)
-                removed_neighbors += 1
-                continue
-            params = {"shift": clash.shift_type.name, "date": clash.starts_at.astimezone(TZ).strftime("%d/%m/%Y")}
-            session.rollback()
-            raise api_error(status.HTTP_409_CONFLICT, "day_scheme_overlap", "scheme_id", **params)
-        session.flush()
         new = Shift(shift_type_id=t.id, starts_at=starts_at, ends_at=ends_at)
         session.add(new)
+        created[t.id] = new
+    session.flush()
+
+    moved = 0
+    for person, ts in moved_people:
+        target = next((created[t.id] for t in ts if t.id in created), None)
+        if target is None:  # every new shift it overlapped was kept out by another choice
+            session.rollback()
+            raise api_error(status.HTTP_409_CONFLICT, "day_scheme_unresolved", "resolutions")
+        if any(a.person_id == person.id for a in target.assignments):
+            continue
+        busy = session.scalar(select(Shift).join(ShiftAssignment).where(
+            ShiftAssignment.person_id == person.id, Shift.id != target.id,
+            Shift.starts_at < target.ends_at, Shift.ends_at > target.starts_at).limit(1))
+        if busy:
+            params = {"name": person.full_name, "shift": busy.shift_type.name,
+                      "date": busy.starts_at.astimezone(TZ).strftime("%d/%m/%Y")}
+            session.rollback()
+            raise api_error(status.HTTP_409_CONFLICT, "assignment_overlap", "resolutions", **params)
+        session.add(ShiftAssignment(shift_id=target.id, person_id=person.id))
         session.flush()
-        new_ids.append(new.id)  # a scheme may overlap itself (12-8-8 morning/noon)
+        session.refresh(target)
+        moved += 1
     session.commit()
-    return DaySchemeOut(created=len(new_ids), skipped_covered=skipped_covered, removed_shifts=len(old), removed_assignments=removed_assignments,
-                        removed_neighbors=removed_neighbors)
+    return DaySchemeOut(created=len(created), removed_shifts=len(plan.old), removed_assignments=removed_assignments,
+                        removed_neighbors=len(drop) - len(plan.old), moved_operators=moved)
 
 
 @router.delete("/{shift_id}", status_code=204)
