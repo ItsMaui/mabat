@@ -258,6 +258,60 @@ function boardRows(board: Board): BoardRow[] {
   return [...rows.values()];
 }
 
+type LayoutCell =
+  | { kind: "shifts"; shifts: BoardShift[]; span: number }
+  | { kind: "add" } // a shift of the day's own scheme is missing: can be added back
+  | { kind: "empty" }
+  | { kind: "skip" }; // covered by a cell spanning from another row
+
+/**
+ * Per day, one cell per row. A row the day's scheme has no shift for (12-12 has no צהריים) is merged
+ * into the neighbouring shift's cell (rowSpan), so a 12-hour shift fills the column without a gap.
+ */
+function dayLayout(board: Board, rows: BoardRow[], today: string): Map<string, LayoutCell[]> {
+  const schemeOf = new Map(board.columns.map((c) => [c.shift_type_id, c.scheme_name]));
+  const out = new Map<string, LayoutCell[]>();
+  for (const day of board.days) {
+    const dayShifts = board.shifts.filter((s) => s.day === day);
+    const daySchemes = new Set(dayShifts.map((s) => schemeOf.get(s.shift_type_id)));
+    const cells: LayoutCell[] = [];
+    let last: number | null = null; // index of the shifts cell gaps merge into
+    let pending: number[] = []; // gaps above the first shifts cell
+    rows.forEach((row, r) => {
+      const shifts = dayShifts.filter((s) => row.typeIds.has(s.shift_type_id));
+      if (shifts.length) {
+        if (pending.length) {
+          const start = pending[0];
+          cells[start] = { kind: "shifts", shifts, span: r - start + 1 };
+          for (const k of pending.slice(1)) cells[k] = { kind: "skip" };
+          cells[r] = { kind: "skip" };
+          last = start;
+          pending = [];
+        } else {
+          cells[r] = { kind: "shifts", shifts, span: 1 };
+          last = r;
+        }
+        return;
+      }
+      const ownScheme = [...daySchemes].every((n) => n === row.main.scheme_name);
+      if (!dayShifts.length || ownScheme) {
+        cells[r] = dayShifts.length && day >= today ? { kind: "add" } : { kind: "empty" };
+        for (const k of pending) cells[k] = { kind: "empty" };
+        last = null;
+        pending = [];
+        return;
+      }
+      if (last !== null) {
+        (cells[last] as { span: number }).span += 1;
+        cells[r] = { kind: "skip" };
+      } else pending.push(r);
+    });
+    for (const k of pending) cells[k] = { kind: "empty" };
+    out.set(day, cells);
+  }
+  return out;
+}
+
 function BoardTable({
   board,
   today,
@@ -278,6 +332,7 @@ function BoardTable({
     },
     onError: (e) => notifications.show({ color: "red", autoClose: 8000, message: describeError(e).message }),
   });
+  const layout = useMemo(() => dayLayout(board, rows, today), [board, rows, today]);
   const now = Date.now();
   const isNowShift = (s: BoardShift) =>
     new Date(s.starts_at).getTime() <= now && now < new Date(s.ends_at).getTime();
@@ -302,7 +357,7 @@ function BoardTable({
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
-        {rows.map((row) => {
+        {rows.map((row, ri) => {
           const rowShifts = board.shifts.filter((s) => row.typeIds.has(s.shift_type_id));
           return (
             <Table.Tr key={row.name}>
@@ -320,51 +375,54 @@ function BoardTable({
                 </Text>
               </Table.Td>
               {board.days.map((day) => {
-                const cellShifts = rowShifts.filter((s) => s.day === day);
-                if (!cellShifts.length) {
-                  // a missing shift (e.g. removed earlier) can be added back, if the day uses the row's scheme
-                  const daySchemes = new Set(
-                    board.shifts.filter((s) => s.day === day).map((s) => columnOf.get(s.shift_type_id)?.scheme_name),
-                  );
-                  const canAdd =
-                    day >= today && [...daySchemes].every((n) => n === row.main.scheme_name);
+                const cell = layout.get(day)![ri];
+                if (cell.kind === "skip") return null;
+                if (cell.kind === "empty") return <Table.Td key={day} className={classes.empty} />;
+                if (cell.kind === "add")
                   return (
                     <Table.Td key={day} p={0} className={classes.empty}>
-                      {canAdd && (
-                        <UnstyledButton
-                          className={`${classes.cell} ${classes.addCell}`}
-                          disabled={addShift.isPending}
-                          onClick={() => addShift.mutate({ day, shift_type_id: row.main.shift_type_id })}
-                        >
-                          <Group gap={4} c="dimmed" justify="center">
-                            <IconPlus size={14} />
-                            <Text size="xs">{he.shifts.addShift}</Text>
-                          </Group>
-                        </UnstyledButton>
-                      )}
+                      <UnstyledButton
+                        className={`${classes.cell} ${classes.addCell}`}
+                        disabled={addShift.isPending}
+                        onClick={() => addShift.mutate({ day, shift_type_id: row.main.shift_type_id })}
+                      >
+                        <Group gap={4} c="dimmed" justify="center">
+                          <IconPlus size={14} />
+                          <Text size="xs">{he.shifts.addShift}</Text>
+                        </Group>
+                      </UnstyledButton>
                     </Table.Td>
                   );
-                }
+                const spanned = cell.span > 1;
                 return (
-                  <Table.Td key={day} p={0}>
-                    {cellShifts.map((s) => {
+                  <Table.Td
+                    key={day}
+                    p={0}
+                    rowSpan={cell.span}
+                    className={spanned ? classes.spanCell : undefined}
+                    style={spanned ? { height: cell.span * 70 } : undefined}
+                  >
+                    {cell.shifts.map((s) => {
                       const col = columnOf.get(s.shift_type_id)!;
                       const isPast = new Date(s.ends_at).getTime() <= now;
+                      const ownHours =
+                        spanned ||
+                        (col.shift_type_id !== row.main.shift_type_id &&
+                          (col.start_time !== row.main.start_time || col.end_time !== row.main.end_time));
                       return (
                         <UnstyledButton
                           key={s.id}
-                          className={`${classes.cell} ${isNowShift(s) ? classes.cellNow : ""} ${isPast ? classes.past : ""}`}
+                          className={`${classes.cell} ${spanned ? classes.cellFill : ""} ${isNowShift(s) ? classes.cellNow : ""} ${isPast ? classes.past : ""}`}
                           onClick={() => onCell(s, col)}
                         >
                           {/* hours differ from the row's (another scheme that day) -> show them */}
-                          {col.shift_type_id !== row.main.shift_type_id &&
-                            (col.start_time !== row.main.start_time || col.end_time !== row.main.end_time) && (
-                              <Text size="xs" c="dimmed" fw={600} className={classes.cellHours}>
-                                <span className="tabular">
-                                  {hhmm(col.start_time)}–{hhmm(col.end_time)}
-                                </span>
-                              </Text>
-                            )}
+                          {ownHours && (
+                            <Text size="xs" c="dimmed" fw={600} className={classes.cellHours}>
+                              <span className="tabular">
+                                {hhmm(col.start_time)}–{hhmm(col.end_time)}
+                              </span>
+                            </Text>
+                          )}
                           <ShiftCell shift={s} />
                         </UnstyledButton>
                       );

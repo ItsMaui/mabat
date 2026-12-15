@@ -160,7 +160,7 @@ Managed in settings. No code changes needed when rules change.
 - Shift types configurable (name, start time, end time; may cross midnight).
 - Concrete shift times are built from Asia/Jerusalem wall-clock times, so DST nights are 1h shorter/longer.
 - Overlaps are allowed: "current shift" may be several shifts. For the audit stamp, a user's shift is the active shift they are assigned to, otherwise the most recently started active shift.
-- Weekly board (Sunday–Saturday): **columns = days** (across the top), **rows = shift names** (בוקר / צהריים / לילה, merged across schemes; a cell whose hours differ from the row's shows its own hours); assign one or more **shift operators only** per shift.
+- Weekly board (Sunday–Saturday): **columns = days** (across the top), **rows = shift names** (בוקר / צהריים / לילה, merged across schemes; a cell whose hours differ from the row's shows its own hours; a row the day's scheme has no shift for is merged into the neighbouring shift's cell, e.g. a 12-12 morning spans בוקר + צהריים); assign one or more **shift operators only** per shift.
 - **A shift's day:** a day runs from its scheme's first shift. A shift type that starts before the scheme's first type (8-8-8 night at 00:00, before the 08:00 morning) is the night that *ends* the previous day: Tuesday's night = Tuesday→Wednesday 00:00–08:00. So 8-8-8 and 12-12 days both run 08:00→08:00 (`app/shifts.py: DayRules`).
 - An empty cell offers **הוספת משמרת** (`POST /shifts/single`) to add back a missing shift, refused if it overlaps another scheme's shift.
 - In each board cell every assigned operator gets their own block filled with their color (two operators = two colored blocks with their names); thick lines separate the shifts.

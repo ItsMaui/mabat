@@ -75,3 +75,15 @@
 .addCell:focus-visible {
   opacity: 1;
 }
+/* a shift spanning several rows (12-12 on an 8-8-8 week): fills the merged cell */
+.spanCell {
+  position: relative;
+}
+.cellFill {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+.cellFill .opBlock {
+  flex: 1 1 auto;
+}
