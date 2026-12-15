@@ -212,8 +212,15 @@ export interface DayConflict {
   new_type_names: string[];
   can_replace: boolean;
 }
+export interface Adjustment {
+  type_name: string;
+  day: string;
+  old_start: string;
+  new_start: string;
+}
 export interface DaySchemePlan {
   to_create: string[];
+  adjusted: Adjustment[];
   skipped_covered: string[];
   removed_shifts: number;
   removed_assignments: number;

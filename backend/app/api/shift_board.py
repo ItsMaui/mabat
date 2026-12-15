@@ -209,8 +209,16 @@ class DayConflict(BaseModel):
     can_replace: bool  # false once it started or has a handover: only "keep"
 
 
+class Adjustment(BaseModel):
+    type_name: str
+    day: date
+    old_start: datetime
+    new_start: datetime
+
+
 class DaySchemePlan(BaseModel):
     to_create: list[str]
+    adjusted: list[Adjustment]  # start times fitted to the adjacent day (no gap, no overlap)
     skipped_covered: list[str]  # already covered by an adjacent day's shift
     removed_shifts: int  # the day's current shifts
     removed_assignments: int
@@ -229,11 +237,75 @@ class DaySchemeOut(BaseModel):
 class _Plan:
     def __init__(self) -> None:
         self.old: list[Shift] = []
-        self.new: list[tuple[ShiftType, datetime, datetime]] = []
+        self.new: list[list] = []  # [ShiftType, starts_at, ends_at], times may be fitted to neighbours
+        self.moves: dict[uuid.UUID, tuple[Shift, datetime]] = {}  # next day's first shift -> new start
         self.covered: list[ShiftType] = []
         self.auto: dict[uuid.UUID, Shift] = {}
         self.conflicts: dict[uuid.UUID, tuple[Shift, list[ShiftType], bool]] = {}
         self.rules: DayRules
+        self.day: date
+
+
+MIN_SHIFT = timedelta(hours=1)
+MAX_GAP = timedelta(hours=4)
+
+
+def _fit(session: Session, plan: _Plan, day: date, t: ShiftType, starts_at: datetime, ends_at: datetime,
+         exclude_ids: list[uuid.UUID], now: datetime, same_scheme_ok: bool = False) -> None:
+    """Place a new shift of `day` among the existing ones. At the boundary between days the next day's
+    first shift starts when the previous day's last one ends (12-8-8 night until 09:00 -> the next 8-8-8
+    morning starts 09:00): a previous-day shift running into the new one moves the new start, a new shift
+    running into the next day's first shift moves that shift's start. Anything else is a conflict."""
+    others = list(session.scalars(select(Shift).where(
+        Shift.starts_at < ends_at, Shift.ends_at > starts_at, Shift.id.not_in(exclude_ids))
+        .order_by(Shift.starts_at)).unique())
+    if same_scheme_ok:  # a scheme may overlap itself on its own day (12-8-8 morning/noon)
+        others = [o for o in others if not (o.shift_type.scheme_id == t.scheme_id and plan.rules.day(o) == day
+                                            and o.shift_type_id != t.id)]
+    if any(o.starts_at <= starts_at and o.ends_at >= ends_at for o in others):
+        plan.covered.append(t)  # e.g. a night already covered by the previous day's longer night
+        return
+    item = [t, starts_at, ends_at]
+    plan.new.append(item)
+    for o in others:
+        free = o.starts_at > now and not _handover_shift_ids(session, [o.id])
+        if free and not o.assignments and item[1] <= o.starts_at and o.ends_at <= item[2]:
+            plan.auto[o.id] = o  # redundant empty shift under the new one
+            continue
+        o_day = plan.rules.day(o)
+        if o_day < day and o.starts_at < item[1] and o.ends_at <= item[2] - MIN_SHIFT:
+            item[1] = max(item[1], o.ends_at)  # previous day's night runs into it: start when it ends
+            continue
+        if o_day > day and o.starts_at > item[1] and free and item[2] <= o.ends_at - MIN_SHIFT:
+            prev = plan.moves.get(o.id)
+            plan.moves[o.id] = (o, max(item[2], prev[1]) if prev else item[2])  # next day starts when it ends
+            continue
+        if o.id in plan.conflicts:
+            plan.conflicts[o.id][1].append(t)
+        else:
+            plan.conflicts[o.id] = (o, [t], free)
+
+
+def _close_gaps(session: Session, plan: _Plan, day: date, exclude_ids: list[uuid.UUID], now: datetime) -> None:
+    """A short gap at the day boundary (8-8-8 night until 08:00, then a 12-8-8 day from 09:00) is closed the
+    same way: the later day's first shift starts when the earlier day's last shift ends."""
+    if not plan.new:
+        return
+    first = min(plan.new, key=lambda i: i[1])
+    last = max(plan.new, key=lambda i: i[2])
+    prev = [o for o in session.scalars(select(Shift).where(
+        Shift.ends_at <= first[1], Shift.ends_at > first[1] - MAX_GAP, Shift.id.not_in(exclude_ids))).unique()
+        if plan.rules.day(o) == day - timedelta(days=1) and o.id not in plan.conflicts]
+    if prev:
+        first[1] = max(o.ends_at for o in prev)
+    nxt = [o for o in session.scalars(select(Shift).where(
+        Shift.starts_at >= last[2], Shift.starts_at < last[2] + MAX_GAP, Shift.id.not_in(exclude_ids))).unique()
+        if plan.rules.day(o) == day + timedelta(days=1) and o.starts_at > now and o.id not in plan.moves
+        and not _handover_shift_ids(session, [o.id])]
+    if nxt:
+        o = min(nxt, key=lambda x: x.starts_at)
+        if o.starts_at > last[2]:
+            plan.moves[o.id] = (o, last[2])
 
 
 def _plan_day(session: Session, day: date, scheme_id: uuid.UUID) -> _Plan:
@@ -248,6 +320,7 @@ def _plan_day(session: Session, day: date, scheme_id: uuid.UUID) -> _Plan:
 
     plan = _Plan()
     plan.rules = rules = DayRules(session)
+    plan.day = day
     now = datetime.now(TZ)
     lo, hi = local_midnight(day), local_midnight(day + timedelta(days=1))
     plan.old = [s for s in session.scalars(select(Shift).where(
@@ -263,21 +336,8 @@ def _plan_day(session: Session, day: date, scheme_id: uuid.UUID) -> _Plan:
         starts_at, ends_at = rules.bounds(day, t)
         if starts_at <= now:
             raise api_error(status.HTTP_409_CONFLICT, "day_started", "day")
-        others = list(session.scalars(select(Shift).where(
-            Shift.starts_at < ends_at, Shift.ends_at > starts_at, Shift.id.not_in(old_ids))).unique())
-        if any(o.starts_at <= starts_at and o.ends_at >= ends_at for o in others):
-            plan.covered.append(t)  # e.g. an 8-8-8 night after a 12-12 day
-            continue
-        plan.new.append((t, starts_at, ends_at))
-        for o in others:
-            free = o.starts_at > now and not _handover_shift_ids(session, [o.id])
-            if free and not o.assignments and starts_at <= o.starts_at and o.ends_at <= ends_at:
-                plan.auto[o.id] = o  # redundant empty shift under the new one
-                continue
-            if o.id in plan.conflicts:
-                plan.conflicts[o.id][1].append(t)
-            else:
-                plan.conflicts[o.id] = (o, [t], free)
+        _fit(session, plan, day, t, starts_at, ends_at, old_ids, now)
+    _close_gaps(session, plan, day, old_ids, now)
     return plan
 
 
@@ -289,7 +349,11 @@ def _plan_out(plan: _Plan) -> DaySchemePlan:
                     new_type_names=[t.name for t in ts], can_replace=free)
         for o, ts, free in sorted(plan.conflicts.values(), key=lambda c: c[0].starts_at)
     ]
-    return DaySchemePlan(to_create=[t.name for t, _, _ in plan.new], skipped_covered=[t.name for t in plan.covered],
+    adjusted = [Adjustment(type_name=t.name, day=day, old_start=plan.rules.bounds(day, t)[0], new_start=st)
+                for t, st, _ in plan.new if (day := plan.day) and st != plan.rules.bounds(day, t)[0]]
+    adjusted += [Adjustment(type_name=o.shift_type.name, day=plan.rules.day(o), old_start=o.starts_at, new_start=ns)
+                 for o, ns in plan.moves.values() if o.id not in plan.conflicts]
+    return DaySchemePlan(to_create=[t.name for t, _, _ in plan.new], adjusted=adjusted, skipped_covered=[t.name for t in plan.covered],
                          removed_shifts=len(plan.old), removed_assignments=sum(len(s.assignments) for s in plan.old),
                          auto_removed=len(plan.auto), conflicts=conflicts)
 
@@ -327,6 +391,12 @@ def set_day_scheme(body: DaySchemeApply, session: AuditedSession, _: CurrentUser
     removed_assignments = sum(len(s.assignments) for s in drop)
     for s in drop:
         session.delete(s)  # assignments cascade (audited by the DB trigger)
+    session.flush()
+
+    dropped = {s.id for s in drop}
+    for o, new_start in plan.moves.values():
+        if o.id not in dropped:
+            o.starts_at = new_start  # next day's first shift starts when this day ends
     session.flush()
 
     created: dict[uuid.UUID, Shift] = {}
@@ -379,13 +449,17 @@ def create_single_shift(body: SingleShiftIn, session: AuditedSession, _: Current
     starts_at, ends_at = rules.bounds(body.day, t)
     if starts_at <= datetime.now(TZ):
         raise api_error(status.HTTP_409_CONFLICT, "day_started", "day")
-    clash = session.scalar(select(Shift).where(Shift.starts_at < ends_at, Shift.ends_at > starts_at)
-                           .order_by(Shift.starts_at).limit(1))
-    if clash:
-        same_scheme = clash.shift_type.scheme_id == t.scheme_id and clash.shift_type_id != t.id
-        if not same_scheme:  # a scheme may overlap itself (12-8-8 morning/noon)
-            raise api_error(status.HTTP_409_CONFLICT, "shift_overlap", "day", shift=clash.shift_type.name,
-                            date=clash.starts_at.astimezone(TZ).strftime("%d/%m/%Y"))
+    plan = _Plan()
+    plan.rules, plan.day = rules, body.day
+    _fit(session, plan, body.day, t, starts_at, ends_at, [], datetime.now(TZ), same_scheme_ok=True)
+    clash = next(iter([o for o, _, _ in plan.conflicts.values()] + list(plan.auto.values())), None)
+    if plan.covered or clash:
+        clash = clash or session.scalar(select(Shift).where(Shift.starts_at <= starts_at, Shift.ends_at >= ends_at))
+        raise api_error(status.HTTP_409_CONFLICT, "shift_overlap", "day", shift=clash.shift_type.name,
+                        date=clash.starts_at.astimezone(TZ).strftime("%d/%m/%Y"))
+    for o, new_start in plan.moves.values():
+        o.starts_at = new_start
+    _, starts_at, ends_at = plan.new[0]
     shift = Shift(shift_type_id=t.id, starts_at=starts_at, ends_at=ends_at)
     session.add(shift)
     session.commit()

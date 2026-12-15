@@ -7,6 +7,7 @@ import {
   api,
   post,
   type Board,
+  type Adjustment,
   type DayConflict,
   type DaySchemePlan,
   type DaySchemeResult,
@@ -25,6 +26,9 @@ import classes from "./ShiftsPage.module.css";
  * for a plan; if it removes assignments or overlaps an adjacent day's shifts, a dialog asks what to
  * do with each overlapping shift. Cancelling changes nothing.
  */
+const adjustedText = (a: Adjustment) =>
+  he.shifts.adjusted(a.type_name, fmtDayWeekday(a.day), fmtTime(a.old_start), fmtTime(a.new_start));
+
 export function DaySchemeMenu({ board, day }: { board: Board; day: string }) {
   const qc = useQueryClient();
   const { data: schemes } = useList<ShiftScheme>("/shift-schemes");
@@ -63,6 +67,7 @@ export function DaySchemeMenu({ board, day }: { board: Board; day: string }) {
     onSuccess: (plan, scheme) => {
       if (!plan.conflicts.length && !plan.removed_assignments) {
         apply.mutate({ scheme, resolutions: {} });
+        for (const a of plan.adjusted) notifications.show({ color: "blue", autoClose: 8000, message: adjustedText(a) });
         return;
       }
       // a shift that can no longer change can only be kept: preselect that
@@ -124,6 +129,11 @@ export function DaySchemeMenu({ board, day }: { board: Board; day: string }) {
                   {he.shifts.planCovered(plan.skipped_covered.join(", "))}
                 </Text>
               )}
+              {plan.adjusted.map((a) => (
+                <Text key={a.type_name + a.day} size="sm" c="blue.8">
+                  {adjustedText(a)}
+                </Text>
+              ))}
               {plan.auto_removed > 0 && (
                 <Text size="sm" c="dimmed">
                   {he.shifts.planAutoRemoved(plan.auto_removed)}

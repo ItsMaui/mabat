@@ -1,4 +1,11 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+IL = ZoneInfo("Asia/Jerusalem")
+
+
+def _hm(iso: str) -> str:
+    return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(IL).strftime("%H:%M")
 
 from tests.conftest import login
 
@@ -140,28 +147,33 @@ def test_day_scheme_per_day(client):
     assert {c["scheme_name"] for c in week()["columns"]} == {"8-8-8", "12-12"}
     assert len(week()["shifts"]) == 3 + 2 + 3
 
-    # Monday -> 12-8-8: its night 21:00-09:00 overlaps Tuesday's morning 08:00-16:00 (assigned) -> a decision
+    # Monday -> 12-8-8: its night 21:00-09:00 runs into Tuesday's morning (08:00, assigned).
+    # No dialog: Tuesday's morning simply starts at 09:00 and keeps its operator.
     tue_morning = next(s for s in week()["shifts"] if s["day"] == str(day + timedelta(days=2)))
     client.put(f"/api/shifts/{tue_morning['id']}/assignments", json={"person_ids": [ops[1]["id"]]})
     plan = client.post("/api/shifts/day-scheme/preview", json={"day": str(day + timedelta(days=1)),
                                                               "scheme_id": s1288}).json()
-    assert [c["shift_id"] for c in plan["conflicts"]] == [tue_morning["id"]]
-    assert plan["conflicts"][0]["new_type_names"] == ["לילה"] and plan["conflicts"][0]["can_replace"]
-    assert plan["conflicts"][0]["day"] == str(day + timedelta(days=2))
-    # no decision -> refused, nothing changed
+    assert plan["conflicts"] == []
+    assert sorted((a["type_name"], a["day"], _hm(a["new_start"])) for a in plan["adjusted"]) == [
+        ("בוקר", str(day + timedelta(days=1)), "08:00"),  # Monday's 09:00 morning starts when Sunday's night ends
+        ("בוקר", str(day + timedelta(days=2)), "09:00"),  # Tuesday's morning starts when Monday's night ends
+    ]
     r = put(1, s1288)
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "day_scheme_unresolved"
-    assert len(week()["shifts"]) == 3 + 2 + 3
-    # keep Tuesday's morning -> Monday's 12-8-8 night is not created
-    assert put(1, s1288, {tue_morning["id"]: "keep"}).json()["created"] == 2
-    # back to 12-12, then 12-8-8 again moving the operator onto the new night
+    assert r.json()["created"] == 3
+    tue = next(s for s in week()["shifts"] if s["id"] == tue_morning["id"])
+    assert _hm(tue["starts_at"]) == "09:00" and [o["id"] for o in tue["operators"]] == [ops[1]["id"]]
+
+    # Monday back to 12-12: its night ends 08:00 -> the 1h gap is closed, Tuesday's morning starts 08:00 again
     assert put(1, s1212).status_code == 200
-    r = put(1, s1288, {tue_morning["id"]: "move"})
-    assert r.json() == {"created": 3, "removed_shifts": 2, "removed_assignments": 1, "removed_neighbors": 1,
-                        "moved_operators": 1}
-    night = next(s for s in week()["shifts"] if s["day"] == str(day + timedelta(days=1)) and
-                 s["starts_at"].endswith("18:00:00Z"))  # 21:00 Israel
-    assert [o["id"] for o in night["operators"]] == [ops[1]["id"]]
+    tue = next(s for s in week()["shifts"] if s["id"] == tue_morning["id"])
+    assert _hm(tue["starts_at"]) == "08:00"
+
+    # Wednesday -> 12-8-8 after Tuesday's 8-8-8 night (ends Wed 08:00): Wednesday's morning 09:00 is
+    # pulled back to 08:00, no gap
+    assert put(3, s888).status_code == 200 and put(2, s888).status_code == 200
+    r = client.post("/api/shifts/day-scheme/preview", json={"day": str(day + timedelta(days=3)),
+                                                           "scheme_id": s1288}).json()
+    assert [(a["type_name"], _hm(a["new_start"])) for a in r["adjusted"]] == [("בוקר", "08:00")]
 
     # a day that already started cannot change
     r = client.put("/api/shifts/day-scheme", json={"day": str(date.today() - timedelta(days=1)), "scheme_id": s888})

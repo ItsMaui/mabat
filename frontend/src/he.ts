@@ -156,6 +156,8 @@ export const he = {
     setSchemeWarn: (n: number) => `${n} שיבוצים של היום יימחקו`,
     addShift: "הוספת משמרת",
     shiftAdded: "המשמרת נוספה",
+    adjusted: (name: string, day: string, from: string, to: string) =>
+      `משמרת ${name} של ${day} תתחיל ב-${to} במקום ${from} (צמוד ליום הסמוך)`,
     planCreate: (names: string) => `ייווצרו משמרות: ${names}`,
     planCovered: (names: string) => `לא ייווצרו (כבר מכוסות ע"י היום הסמוך): ${names}`,
     planAutoRemoved: (n: number) => `${n} משמרות ריקות ביום סמוך שהתצורה החדשה מכסה יוסרו`,

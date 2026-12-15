@@ -43,6 +43,7 @@ import {
   fmtDay,
   fmtDayShort,
   fmtDayWeekday,
+  fmtTime,
   localParts,
 } from "../../format";
 import { he } from "../../he";
@@ -405,10 +406,11 @@ function BoardTable({
                     {cell.shifts.map((s) => {
                       const col = columnOf.get(s.shift_type_id)!;
                       const isPast = new Date(s.ends_at).getTime() <= now;
+                      // actual hours, when they differ from the row header (other scheme, or fitted to the next day)
+                      const from = fmtTime(s.starts_at);
+                      const to = fmtTime(s.ends_at);
                       const ownHours =
-                        spanned ||
-                        (col.shift_type_id !== row.main.shift_type_id &&
-                          (col.start_time !== row.main.start_time || col.end_time !== row.main.end_time));
+                        spanned || from !== hhmm(row.main.start_time) || to !== hhmm(row.main.end_time);
                       return (
                         <UnstyledButton
                           key={s.id}
@@ -419,7 +421,7 @@ function BoardTable({
                           {ownHours && (
                             <Text size="xs" c="dimmed" fw={600} className={classes.cellHours}>
                               <span className="tabular">
-                                {hhmm(col.start_time)}–{hhmm(col.end_time)}
+                                {from}–{to}
                               </span>
                             </Text>
                           )}
