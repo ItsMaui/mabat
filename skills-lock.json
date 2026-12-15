@@ -1,0 +1,109 @@
+{
+  "skills": {
+    "accessibility-audit": {
+      "commit": "4d9c575776631300a8304c8f64ab2ba449621a8b",
+      "computedHash": "9664edf4d5c7b9ac7e416d1e198bebefb7565cbb0e3869d6c10df6d610fd026a",
+      "installMode": "copy",
+      "skillPath": "plugins/accesslint/skills/accessibility-audit/SKILL.md",
+      "source": "AccessLint/skills",
+      "sourceType": "github"
+    },
+    "accessibility-diff": {
+      "commit": "4d9c575776631300a8304c8f64ab2ba449621a8b",
+      "computedHash": "ff2cc6767f7f9288018f2b4a5f6dbc374f571f00c2a10fbe1c291a0738a02917",
+      "installMode": "copy",
+      "skillPath": "plugins/accesslint/skills/accessibility-diff/SKILL.md",
+      "source": "AccessLint/skills",
+      "sourceType": "github"
+    },
+    "accessibility-fix": {
+      "commit": "4d9c575776631300a8304c8f64ab2ba449621a8b",
+      "computedHash": "4b3435a1e6eaf7a4e6b7497d45831e0d4c338591bd980bfa48cc1597b522fa39",
+      "installMode": "copy",
+      "skillPath": "plugins/accesslint/skills/accessibility-fix/SKILL.md",
+      "source": "AccessLint/skills",
+      "sourceType": "github"
+    },
+    "accessibility-inspect": {
+      "commit": "4d9c575776631300a8304c8f64ab2ba449621a8b",
+      "computedHash": "c63f0b5e064c81de58eedc01ddac05456212f7d3e2658409f81bb4d949734f98",
+      "installMode": "copy",
+      "skillPath": "plugins/accesslint/skills/accessibility-inspect/SKILL.md",
+      "source": "AccessLint/skills",
+      "sourceType": "github"
+    },
+    "accessibility-scan": {
+      "commit": "4d9c575776631300a8304c8f64ab2ba449621a8b",
+      "computedHash": "f548cbfd3a0032758cc30605d4ba1485d0ee41ea4d98374c35311ed702409bde",
+      "installMode": "copy",
+      "skillPath": "plugins/accesslint/skills/accessibility-scan/SKILL.md",
+      "source": "AccessLint/skills",
+      "sourceType": "github"
+    },
+    "bencium-controlled-ux-designer": {
+      "commit": "00261c116a1daa02c7ade19d9ad2a6820a75913a",
+      "computedHash": "0f318e549610ecb6838899df6301310c5668ca04ec0edc65d3af992126ec295c",
+      "installMode": "copy",
+      "skillPath": "bencium-controlled-ux-designer/skills/bencium-controlled-ux-designer/SKILL.md",
+      "source": "bencium/bencium-marketplace",
+      "sourceType": "github"
+    },
+    "design-taste-frontend": {
+      "commit": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+      "computedHash": "b10eab0a9684cd09cf34c31ef04a3bf530a5f4404422f9c520d42372d670c7fc",
+      "installMode": "copy",
+      "skillPath": "skills/taste-skill/SKILL.md",
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github"
+    },
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "installMode": "copy",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "ui-ux-pro-max": {
+      "commit": "425e9b04ff3f37abb03b75401cb1861e521681fa",
+      "computedHash": "1c297cff32187c23b6e4717b8abbec197739b4bac36256ce97afba782a0a5e5f",
+      "installMode": "copy",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
+    "vercel-composition-patterns": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "b65525acaa709f7565aefd21d5def822cb4169cb1e78cd0e4fef630f084ff088",
+      "installMode": "copy",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
+      "installMode": "copy",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-native-skills": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "90da57bae48f3e5c53c0aa83348a246c535f1fe7a27e2df12082542edd4fe642",
+      "installMode": "copy",
+      "skillPath": "skills/react-native-skills/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "installMode": "copy",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
