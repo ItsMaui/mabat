@@ -200,3 +200,30 @@ export interface Board {
   constraints: Constraint[];
   missing_days: string[];
 }
+
+export type Resolution = "keep" | "replace" | "move";
+export interface DayConflict {
+  shift_id: string;
+  type_name: string;
+  day: string;
+  starts_at: string;
+  ends_at: string;
+  operators: PersonBrief[];
+  new_type_names: string[];
+  can_replace: boolean;
+}
+export interface DaySchemePlan {
+  to_create: string[];
+  skipped_covered: string[];
+  removed_shifts: number;
+  removed_assignments: number;
+  auto_removed: number;
+  conflicts: DayConflict[];
+}
+export interface DaySchemeResult {
+  created: number;
+  removed_shifts: number;
+  removed_assignments: number;
+  removed_neighbors: number;
+  moved_operators: number;
+}

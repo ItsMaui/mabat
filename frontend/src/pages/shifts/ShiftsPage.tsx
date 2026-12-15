@@ -6,8 +6,6 @@ import {
   Center,
   Group,
   Loader,
-  Menu,
-  Modal,
   Paper,
   ScrollArea,
   Select,
@@ -23,8 +21,6 @@ import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   IconAlertTriangle,
-  IconCheck,
-  IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
   IconPlus,
@@ -53,6 +49,7 @@ import { he } from "../../he";
 import { toOptions, useList } from "../../hooks";
 import { AssignModal } from "./AssignModal";
 import { ConstraintModal } from "./ConstraintModal";
+import { DaySchemeMenu } from "./DaySchemeMenu";
 import classes from "./ShiftsPage.module.css";
 
 const hhmm = (t: string) => t.slice(0, 5);
@@ -519,122 +516,5 @@ function LoadPanel({ board }: { board: Board }) {
         </Table.Tbody>
       </Table>
     </Paper>
-  );
-}
-
-/** Per-day shift scheme: each day can use its own scheme (e.g. Monday 8-8-8, Tuesday 12-12). */
-function DaySchemeMenu({ board, day }: { board: Board; day: string }) {
-  const qc = useQueryClient();
-  const { data: schemes } = useList<ShiftScheme>("/shift-schemes");
-  const [pending, setPending] = useState<ShiftScheme | null>(null);
-
-  const dayShifts = board.shifts.filter((s) => s.day === day);
-  const schemeOf = new Map(
-    board.columns.map((c) => [c.shift_type_id, c.scheme_name]),
-  );
-  const current = [
-    ...new Set(dayShifts.map((s) => schemeOf.get(s.shift_type_id))),
-  ].join(" + ");
-  const assigned = dayShifts.reduce((n, s) => n + s.operators.length, 0);
-  const started =
-    dayShifts.some((s) => new Date(s.starts_at).getTime() <= Date.now()) ||
-    (!dayShifts.length && day < localParts(new Date()).date);
-
-  const change = useMutation({
-    mutationFn: (scheme: ShiftScheme) =>
-      api<{ created: number; removed_neighbors: number }>(
-        "/shifts/day-scheme",
-        {
-          method: "PUT",
-          body: JSON.stringify({ day, scheme_id: scheme.id }),
-        },
-      ),
-    onSuccess: (r) => {
-      setPending(null);
-      qc.invalidateQueries({ queryKey: ["shifts"] });
-      notifications.show({
-        color: "teal",
-        message: he.shifts.schemeChanged(r.created),
-      });
-      if (r.removed_neighbors)
-        notifications.show({
-          color: "blue",
-          message: he.shifts.neighborsRemoved(r.removed_neighbors),
-        });
-    },
-    onError: (e) => {
-      setPending(null);
-      notifications.show({
-        color: "red",
-        autoClose: 8000,
-        message: describeError(e).message,
-      });
-    },
-  });
-  const choose = (s: ShiftScheme) =>
-    assigned ? setPending(s) : change.mutate(s);
-
-  return (
-    <>
-      <Menu position="bottom" withinPortal disabled={started}>
-        <Menu.Target>
-          <Tooltip
-            label={started ? he.shifts.dayStarted : he.shifts.changeScheme}
-            openDelay={400}
-          >
-            <UnstyledButton
-              className={classes.schemeBtn}
-              data-disabled={started || undefined}
-              aria-label={he.shifts.dayScheme}
-            >
-              <Text size="xs" c={current ? "dark.4" : "dimmed"} span>
-                {current || he.shifts.noScheme}
-              </Text>
-              {!started && <IconChevronDown size={12} />}
-            </UnstyledButton>
-          </Tooltip>
-        </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Label>{he.shifts.dayScheme}</Menu.Label>
-          {schemes
-            ?.filter((s) => s.is_active)
-            .map((s) => (
-              <Menu.Item
-                key={s.id}
-                onClick={() => choose(s)}
-                rightSection={
-                  current === s.name ? <IconCheck size={14} /> : null
-                }
-              >
-                {s.name}
-              </Menu.Item>
-            ))}
-        </Menu.Dropdown>
-      </Menu>
-      <Modal
-        opened={!!pending}
-        onClose={() => setPending(null)}
-        title={he.shifts.setSchemeTitle(fmtDayWeekday(day))}
-        centered
-      >
-        <Stack>
-          <Alert color="orange" icon={<IconAlertTriangle size={18} />}>
-            {he.shifts.setSchemeWarn(assigned)}
-          </Alert>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setPending(null)}>
-              {he.common.cancel}
-            </Button>
-            <Button
-              color="orange"
-              loading={change.isPending}
-              onClick={() => pending && change.mutate(pending)}
-            >
-              {he.shifts.setSchemeConfirm} ← {pending?.name}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
-    </>
   );
 }
