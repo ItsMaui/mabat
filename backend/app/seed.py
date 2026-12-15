@@ -202,6 +202,33 @@ def seed(session: Session) -> None:
                                         SELECT min(approver_id::text)::uuid FROM work_approvals WHERE work_id = :w)"""),
                             {"w": wid, "v": verdict, "n": note})
 
+    # --- incidents ----------------------------------------------------------
+    equipment = session.scalars(text("SELECT id FROM equipment ORDER BY serial_number")).all()
+    users = session.scalars(text("SELECT id FROM users ORDER BY username")).all()
+    now = datetime.now(TZ)
+    INCIDENTS = [  # (site idx, equipment idx, description, hours ago, status, [(hours ago, text)])
+        (3, None, "אין קליטה בממסר, האתר לא עונה לפינג", 3, "open", []),
+        (None, 0, "הכלי מדווח תקלת הספק, נורית אדומה", 20, "in_progress",
+         [(18, "בוצע אתחול, התקלה חזרה"), (6, "הוזמן טכנאי לבדיקה במקום")]),
+        (7, 8, "ניתוק סיב בין האתר לצומת, נפילת קווים", 30, "waiting_external",
+         [(28, "פנינו לספק התשתית, מספר קריאה 4471"), (10, "הספק עדכן: צוות יגיע מחר בבוקר")]),
+        (5, None, "רעש בקו הרדיו בשעות הלילה", 52, "closed", [(50, "הוחלף מחבר אנטנה, הקו תקין")]),
+        (None, 16, "מאוורר הקירור לא מסתובב", 1, "open", []),
+    ]
+    for site_i, eq_i, desc, ago, st, notes in INCIDENTS:
+        opened = now - timedelta(hours=ago)
+        iid = ins(session, """INSERT INTO incidents (site_id, equipment_id, description, status, opened_at, closed_at,
+                                                    opened_by)
+                              VALUES (:s, :e, :d, :st, :o, :c, :u)""",
+                  s=sites[site_i] if site_i is not None else None,
+                  e=equipment[eq_i] if eq_i is not None else None, d=desc, st=st, o=opened,
+                  c=now - timedelta(hours=ago - 4) if st == "closed" else None, u=rng.choice(users))
+        for n_ago, body in notes:
+            session.execute(text("""INSERT INTO incident_updates (incident_id, body, created_by, created_at)
+                                    VALUES (:i, :b, :u, :t)"""),
+                            {"i": iid, "b": body, "u": rng.choice(users), "t": now - timedelta(hours=n_ago)})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--reset", action="store_true", help="truncate all tables first (DEV ONLY)")

@@ -1,4 +1,5 @@
 """Audit history (read-only; the log is append-only, there are no write endpoints)."""
+import json
 import re
 import uuid
 from datetime import datetime
@@ -70,10 +71,12 @@ def _collect_ids(value: Any, out: set[str]) -> None:
 
 
 # A record's history includes its child rows: link rows are logged under the parent's id (by_id);
-# rows with their own id carry the parent in `changes.work_id` (by_ref; they are inserted/deleted, not updated).
-CHILDREN: dict[str, dict[str, list[str]]] = {
-    "works": {"by_id": ["work_sites", "work_approvals"], "by_ref": ["work_outages"]},
-    "shifts": {"by_id": ["shift_assignments"], "by_ref": []},
+# rows with their own id carry the parent in a column (by_ref: table -> parent column; they are inserted/deleted,
+# not updated, so the column is always in `changes`).
+CHILDREN: dict[str, dict] = {
+    "works": {"by_id": ["work_sites", "work_approvals"], "by_ref": {"work_outages": "work_id"}},
+    "shifts": {"by_id": ["shift_assignments"], "by_ref": {}},
+    "incidents": {"by_id": [], "by_ref": {"incident_updates": "incident_id"}},
 }
 
 
@@ -90,10 +93,12 @@ def entity_history(entity_type: str, entity_id: uuid.UUID, session: DbSession, _
         LEFT JOIN shifts s ON s.id = a.shift_id
         LEFT JOIN shift_types st ON st.id = s.shift_type_id
         WHERE (a.entity_type = ANY(CAST(:types AS text[])) AND a.entity_id = :i)
-           OR (a.entity_type = ANY(CAST(:ref_types AS text[])) AND a.changes->>'work_id' = :i)
+           OR (a.entity_type = ANY(CAST(:ref_types AS text[]))
+               AND a.changes->>(CAST(:ref_keys AS jsonb)->>a.entity_type) = :i)
         ORDER BY a.id DESC LIMIT 500"""), {
         "types": [entity_type, *CHILDREN.get(entity_type, {}).get("by_id", [])],
-        "ref_types": CHILDREN.get(entity_type, {}).get("by_ref", []),
+        "ref_types": list(CHILDREN.get(entity_type, {}).get("by_ref", {})),
+        "ref_keys": json.dumps(CHILDREN.get(entity_type, {}).get("by_ref", {})),
         "i": str(entity_id)}).mappings().all()
     entries = [AuditEntry(**r) for r in rows]
 

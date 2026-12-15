@@ -151,6 +151,12 @@ Managed in settings. No code changes needed when rules change.
 - Updates thread per incident (free text, author, time).
 - List: default shows non-closed; filters by status, site, equipment, date.
 
+**Implementation notes**
+- API `backend/app/api/incidents.py`. Any status can follow any other (`POST /incidents/{id}/status`, optional `note` posted as an update); closing stamps `closed_at`, reopening (`open`) clears it. A closed incident takes no edits or updates until reopened (409 `incident_closed`).
+- `opened_at` defaults to now, may be set back in time, never in the future (5 min slack). The date filter matches the Israel calendar day of `opened_at`.
+- The detail view's thread merges the opening, `incident_updates` and the status changes read from `audit_log` (`status_events`) — no extra table.
+- The list shows each incident's age, escalating in color (under 4h, under 24h, beyond).
+
 ### 4.3 Orders (פקודות) — MVP
 - List of orders.
 - Create from a template (MVP: one template). Templates are JSON field definitions (`order_templates.schema`), orders store values (`orders.content`).
@@ -271,7 +277,7 @@ Status: ✅ = done.
 3. ✅ **Descriptors CRUD** — all lookup/descriptor screens + settings.
 4. ✅ **Top bar + shifts (manual)** — current shift resolution, weekly board, constraints.
 5. ✅ **Works + approval engine** — form, auto-derived approvers, approval statuses, status flow.
-6. **Incidents.**
+6. ✅ **Incidents.**
 7. **Handover + lock** — generation job, checklist, middleware lock, skip job, last-2 history.
 8. **Audit log UI** — entity history tabs + central screen.
 9. **Dashboard.**

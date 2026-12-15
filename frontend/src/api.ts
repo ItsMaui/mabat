@@ -294,3 +294,30 @@ export interface Work {
   created_at: string;
   updated_at: string;
 }
+
+export type IncidentStatus = "open" | "in_progress" | "waiting_external" | "closed";
+
+export interface IncidentUpdate {
+  id: string;
+  body: string;
+  author_name: string | null;
+  created_at: string;
+}
+
+export interface Incident {
+  id: string;
+  site: { id: string; name: string } | null;
+  equipment: { id: string; name: string; status: "up" | "down" } | null;
+  description: string;
+  status: IncidentStatus;
+  opened_at: string;
+  closed_at: string | null;
+  opened_by_name: string | null;
+  updates_count: number;
+  last_update: IncidentUpdate | null;
+}
+
+export interface IncidentDetail extends Incident {
+  updates: IncidentUpdate[];
+  status_events: { old: IncidentStatus | null; new: IncidentStatus; author_name: string | null; at: string }[];
+}

@@ -270,3 +270,35 @@ class Work(Base):
     outages: Mapped[list[WorkOutage]] = relationship(lazy="selectin", cascade="all, delete-orphan",
                                                      order_by=WorkOutage.starts_at)
     approvals: Mapped[list[WorkApproval]] = relationship(lazy="selectin", cascade="all, delete-orphan")
+
+
+IncidentStatus = ENUM("open", "in_progress", "waiting_external", "closed", name="incident_status", create_type=False)
+
+
+class IncidentUpdate(Base):
+    __tablename__ = "incident_updates"
+    id: Mapped[uuid.UUID] = _pk()
+    incident_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"))
+    body: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    author: Mapped[User | None] = relationship(lazy="joined")
+
+
+class Incident(Base):
+    __tablename__ = "incidents"
+    id: Mapped[uuid.UUID] = _pk()
+    site_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sites.id"))
+    equipment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("equipment.id"))
+    description: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(IncidentStatus, server_default="open")
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    opened_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+
+    site: Mapped[Site | None] = relationship(lazy="joined")
+    equipment: Mapped[Equipment | None] = relationship(lazy="joined")
+    opener: Mapped[User | None] = relationship(lazy="joined")
+    updates: Mapped[list[IncidentUpdate]] = relationship(lazy="selectin", cascade="all, delete-orphan",
+                                                         order_by=IncidentUpdate.created_at)
