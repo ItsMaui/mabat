@@ -49,6 +49,7 @@ export interface PersonBrief {
   full_name: string;
   rank: string;
   photo_url: string | null;
+  color: string | null;
 }
 export interface Me {
   id: string;
@@ -104,6 +105,7 @@ export interface Person extends Row {
   personal_number: string;
   service: "regular" | "reserve";
   red_phone: string | null;
+  color: string | null;
   photo_url: string | null;
   username: string | null;
   updated_at: string;

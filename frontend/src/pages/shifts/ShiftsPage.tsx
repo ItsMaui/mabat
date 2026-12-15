@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import {
   Alert,
-  Avatar,
   Badge,
   Button,
   Center,
   Group,
   Loader,
+  Menu,
+  Modal,
   Paper,
   ScrollArea,
   Select,
@@ -20,9 +21,17 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { IconAlertTriangle, IconChevronLeft, IconChevronRight, IconPlus } from "@tabler/icons-react";
+import {
+  IconAlertTriangle,
+  IconCheck,
+  IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
+  IconPlus,
+} from "@tabler/icons-react";
 import { api, post, type Board, type BoardColumn, type BoardShift, type Constraint, type ShiftScheme } from "../../api";
-import { initials } from "../../components/UserMenu";
+import { tint } from "../../colors";
+import { OperatorAvatar } from "../../components/OperatorAvatar";
 import { describeError } from "../../errors";
 import { addDays, fmtDateTime, fmtDay, fmtDayShort, fmtDayWeekday, localParts } from "../../format";
 import { he } from "../../he";
@@ -78,13 +87,12 @@ export function ShiftsPage() {
 
       {board.missing_days.length > 0 && <GeneratePanel board={board} />}
 
-      {board.columns.length > 0 && (
-        <Paper withBorder>
-          <ScrollArea>
-            <BoardTable board={board} today={today} onCell={(shift, column) => setAssigning({ shift, column })} />
-          </ScrollArea>
-        </Paper>
-      )}
+      {/* always shown: even an empty week has the per-day scheme menus in its header */}
+      <Paper withBorder>
+        <ScrollArea>
+          <BoardTable board={board} today={today} onCell={(shift, column) => setAssigning({ shift, column })} />
+        </ScrollArea>
+      </Paper>
 
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <ConstraintsPanel
@@ -194,6 +202,7 @@ function BoardTable({
               <Text size="xs" c="dimmed" className="tabular">
                 {fmtDay(day)}
               </Text>
+              <DaySchemeMenu board={board} day={day} />
             </Table.Th>
           ))}
         </Table.Tr>
@@ -221,8 +230,11 @@ function BoardTable({
               const isNow = new Date(s.starts_at).getTime() <= now && now < new Date(s.ends_at).getTime();
               const isPast = new Date(s.ends_at).getTime() <= now;
               return (
-                <Table.Td key={day} p={0} className={isNow ? classes.now : isPast ? classes.past : undefined}>
-                  <UnstyledButton className={classes.cell} onClick={() => onCell(s, c)}>
+                <Table.Td key={day} p={0} className={isPast ? classes.past : undefined}>
+                  <UnstyledButton
+                    className={`${classes.cell} ${isNow ? classes.cellNow : ""}`}
+                    onClick={() => onCell(s, c)}
+                  >
                     <ShiftCell shift={s} isNow={isNow} />
                   </UnstyledButton>
                 </Table.Td>
@@ -238,26 +250,31 @@ function BoardTable({
 function ShiftCell({ shift, isNow }: { shift: BoardShift; isNow: boolean }) {
   const conflictIds = new Set(shift.constraint_conflicts.map((c) => c.person_id));
   return (
-    <Stack gap={4}>
+    <>
       {isNow && (
-        <Badge size="xs" color="cyan" variant="filled">
+        <Badge size="xs" color="cyan" variant="filled" className={classes.nowBadge}>
           {he.shifts.now}
         </Badge>
       )}
       {shift.operators.length === 0 && (
-        <Group gap={4} c="dimmed">
+        <Group gap={4} c="dimmed" className={classes.opBlock}>
           <IconPlus size={14} />
           <Text size="xs">{he.shifts.assign}</Text>
         </Group>
       )}
+      {/* one block per operator, filled with that operator's color */}
       {shift.operators.map((o) => {
         const conflict = shift.constraint_conflicts.find((c) => c.person_id === o.id);
         return (
-          <Group key={o.id} gap={6} wrap="nowrap">
-            <Avatar src={o.photo_url} size={22} radius="xl" color="cyan">
-              {initials(o.full_name)}
-            </Avatar>
-            <Text size="sm" truncate>
+          <Group
+            key={o.id}
+            gap={6}
+            wrap="nowrap"
+            className={classes.opBlock}
+            style={o.color ? { background: tint(o.color, 0.2), borderInlineStartColor: o.color } : undefined}
+          >
+            <OperatorAvatar person={o} size={22} />
+            <Text size="sm" fw={500} truncate>
               {o.full_name}
             </Text>
             {conflictIds.has(o.id) && (
@@ -268,7 +285,7 @@ function ShiftCell({ shift, isNow }: { shift: BoardShift; isNow: boolean }) {
           </Group>
         );
       })}
-    </Stack>
+    </>
   );
 }
 
@@ -321,11 +338,14 @@ function ConstraintsPanel({
 
 function LoadPanel({ board }: { board: Board }) {
   const rows = useMemo(() => {
-    const m = new Map<string, { name: string; photo: string | null; shifts: number; hours: number }>();
+    const m = new Map<
+      string,
+      { name: string; photo: string | null; color: string | null; shifts: number; hours: number }
+    >();
     for (const s of board.shifts) {
       const hours = (new Date(s.ends_at).getTime() - new Date(s.starts_at).getTime()) / 3_600_000;
       for (const o of s.operators) {
-        const r = m.get(o.id) ?? { name: o.full_name, photo: o.photo_url, shifts: 0, hours: 0 };
+        const r = m.get(o.id) ?? { name: o.full_name, photo: o.photo_url, color: o.color, shifts: 0, hours: 0 };
         r.shifts += 1;
         r.hours += hours;
         m.set(o.id, r);
@@ -352,9 +372,7 @@ function LoadPanel({ board }: { board: Board }) {
             <Table.Tr key={r.name}>
               <Table.Td>
                 <Group gap={6}>
-                  <Avatar src={r.photo} size={20} radius="xl" color="cyan">
-                    {initials(r.name)}
-                  </Avatar>
+                  <OperatorAvatar person={{ full_name: r.name, photo_url: r.photo, color: r.color }} size={20} />
                   {r.name}
                 </Group>
               </Table.Td>
@@ -365,5 +383,84 @@ function LoadPanel({ board }: { board: Board }) {
         </Table.Tbody>
       </Table>
     </Paper>
+  );
+}
+
+/** Per-day shift scheme: each day can use its own scheme (e.g. Monday 8-8-8, Tuesday 12-12). */
+function DaySchemeMenu({ board, day }: { board: Board; day: string }) {
+  const qc = useQueryClient();
+  const { data: schemes } = useList<ShiftScheme>("/shift-schemes");
+  const [pending, setPending] = useState<ShiftScheme | null>(null);
+
+  const dayShifts = board.shifts.filter((s) => s.day === day);
+  const schemeOf = new Map(board.columns.map((c) => [c.shift_type_id, c.scheme_name]));
+  const current = [...new Set(dayShifts.map((s) => schemeOf.get(s.shift_type_id)))].join(" + ");
+  const assigned = dayShifts.reduce((n, s) => n + s.operators.length, 0);
+  const started =
+    dayShifts.some((s) => new Date(s.starts_at).getTime() <= Date.now()) || (!dayShifts.length && day < localParts(new Date()).date);
+
+  const change = useMutation({
+    mutationFn: (scheme: ShiftScheme) =>
+      api<{ created: number; removed_neighbors: number }>("/shifts/day-scheme", {
+        method: "PUT",
+        body: JSON.stringify({ day, scheme_id: scheme.id }),
+      }),
+    onSuccess: (r) => {
+      setPending(null);
+      qc.invalidateQueries({ queryKey: ["shifts"] });
+      notifications.show({ color: "teal", message: he.shifts.schemeChanged(r.created) });
+      if (r.removed_neighbors) notifications.show({ color: "blue", message: he.shifts.neighborsRemoved(r.removed_neighbors) });
+    },
+    onError: (e) => {
+      setPending(null);
+      notifications.show({ color: "red", autoClose: 8000, message: describeError(e).message });
+    },
+  });
+  const choose = (s: ShiftScheme) => (assigned ? setPending(s) : change.mutate(s));
+
+  return (
+    <>
+      <Menu position="bottom" withinPortal disabled={started}>
+        <Menu.Target>
+          <Tooltip label={started ? he.shifts.dayStarted : he.shifts.changeScheme} openDelay={400}>
+            <UnstyledButton className={classes.schemeBtn} data-disabled={started || undefined} aria-label={he.shifts.dayScheme}>
+              <Text size="xs" c={current ? "dark.4" : "dimmed"} span>
+                {current || he.shifts.noScheme}
+              </Text>
+              {!started && <IconChevronDown size={12} />}
+            </UnstyledButton>
+          </Tooltip>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Label>{he.shifts.dayScheme}</Menu.Label>
+          {schemes
+            ?.filter((s) => s.is_active)
+            .map((s) => (
+              <Menu.Item
+                key={s.id}
+                onClick={() => choose(s)}
+                rightSection={current === s.name ? <IconCheck size={14} /> : null}
+              >
+                {s.name}
+              </Menu.Item>
+            ))}
+        </Menu.Dropdown>
+      </Menu>
+      <Modal opened={!!pending} onClose={() => setPending(null)} title={he.shifts.setSchemeTitle(fmtDayWeekday(day))} centered>
+        <Stack>
+          <Alert color="orange" icon={<IconAlertTriangle size={18} />}>
+            {he.shifts.setSchemeWarn(assigned)}
+          </Alert>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setPending(null)}>
+              {he.common.cancel}
+            </Button>
+            <Button color="orange" loading={change.isPending} onClick={() => pending && change.mutate(pending)}>
+              {he.shifts.setSchemeConfirm} ← {pending?.name}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, MultiSelect, Stack, Text } from "@mantine/core";
+import { Alert, Button, ColorSwatch, Group, Modal, MultiSelect, Stack, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { IconAlertTriangle } from "@tabler/icons-react";
@@ -48,6 +48,7 @@ export function AssignModal({
   const options = (people ?? [])
     .filter((p) => p.category === "shift_operator" && (p.is_active || selected.includes(p.id)))
     .map((p) => ({ value: p.id, label: p.full_name }));
+  const colorOf = new Map((people ?? []).map((p) => [p.id, p.color]));
 
   const done = () => {
     qc.invalidateQueries({ queryKey: ["shifts"] });
@@ -99,7 +100,10 @@ export function AssignModal({
             const w = warnings(option.value);
             return (
               <Stack gap={0}>
-                <Text size="sm">{option.label}</Text>
+                <Group gap={6} wrap="nowrap">
+                  <ColorSwatch color={colorOf.get(option.value) ?? "transparent"} size={12} />
+                  <Text size="sm">{option.label}</Text>
+                </Group>
                 {w.map((x) => (
                   <Text key={x} size="xs" c="orange.8">
                     ⚠ {x}

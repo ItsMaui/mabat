@@ -106,3 +106,17 @@ def test_operator_with_future_shifts_cannot_become_other(client):
     op = _first(client, "/api/people", category="shift_operator")
     r = client.patch(f"/api/people/{op['id']}", json={"category": "other"})
     assert r.status_code == 409 and r.json()["detail"]["code"] == "in_use_shifts"
+
+
+def test_operator_color(client):
+    login(client)
+    body = {"category": "shift_operator", "full_name": "צבע בדיקה", "rank": "סמל", "phone": "050-1234567",
+            "personal_number": "9999998", "service": "regular"}
+    p = client.post("/api/people", json=body).json()
+    used = {o["color"] for o in client.get("/api/people").json() if o["category"] == "shift_operator" and o["id"] != p["id"]}
+    assert p["color"] and p["color"] not in used  # auto-picked, least used
+    p = client.patch(f"/api/people/{p['id']}", json={"color": "#ABCDEF"}).json()
+    assert p["color"] == "#abcdef"
+    assert client.patch(f"/api/people/{p['id']}", json={"color": "red"}).status_code == 422
+    p = client.patch(f"/api/people/{p['id']}", json={"category": "other"}).json()
+    assert p["color"] is None

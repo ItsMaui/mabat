@@ -11,6 +11,7 @@ class PersonBrief(BaseModel):
     full_name: str
     rank: str
     photo_url: str | None
+    color: str | None
 
 
 class UserOut(BaseModel):
@@ -30,7 +31,7 @@ class ShiftOut(BaseModel):
 
 
 def person_brief(p: Person) -> PersonBrief:
-    return PersonBrief(id=p.id, full_name=p.full_name, rank=p.rank, photo_url=p.photo_url)
+    return PersonBrief(id=p.id, full_name=p.full_name, rank=p.rank, photo_url=p.photo_url, color=p.color)
 
 
 def user_out(u: User) -> UserOut:

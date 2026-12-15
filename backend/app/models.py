@@ -27,6 +27,7 @@ class Person(Base):
     service: Mapped[str] = mapped_column(ServiceType)
     photo_url: Mapped[str | None] = mapped_column(Text)
     red_phone: Mapped[str | None] = mapped_column(Text)
+    color: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))

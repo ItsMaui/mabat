@@ -74,10 +74,12 @@ Single table `people`, field `category`:
 | Regular / Reserve (סדיר / מילואים) | ✓ | ✓ |
 | Photo | ✓ | ✗ |
 | Red phone (טלפון אדום) | ✗ | ✓ |
+| Color (`#rrggbb`, from a fixed palette) | ✓ | ✗ |
 
 Form shows/hides fields by category. DB enforces with CHECK constraints.
 Category is also enforced by triggers: only `shift_operator` can be assigned to shifts; an approver's contact must be `other`.
 Photos are stored on a local volume served by the app (never external URLs).
+An operator's color is chosen in the person form (default: the palette color used by the fewest active operators; the API picks it when omitted) and highlights their shifts on the board.
 
 ### 3.2 Units (יחידות)
 Lookup table shared by sites, equipment and approvers.
@@ -159,7 +161,9 @@ Managed in settings. No code changes needed when rules change.
 - Concrete shift times are built from Asia/Jerusalem wall-clock times, so DST nights are 1h shorter/longer.
 - Overlaps are allowed: "current shift" may be several shifts. For the audit stamp, a user's shift is the active shift they are assigned to, otherwise the most recently started active shift.
 - Weekly board (Sunday–Saturday): **columns = days** (across the top), **rows = the shift types used that week**; assign one or more **shift operators only** per shift. A shift's day is the Israel date of its start.
-- A scheme's `is_active` means "available"; which scheme a week uses is decided by the shifts generated for it. Generating creates the missing shifts for a date range from one scheme, skips existing ones, and refuses days where it would overlap shifts of a **different** scheme.
+- In each board cell every assigned operator gets their own block filled with their color (two operators = two colored blocks with their names); thick lines separate the shifts.
+- **The scheme is chosen per day** (menu in each day's header, e.g. Monday 8-8-8, Tuesday 12-12): `PUT /shifts/day-scheme` rebuilds that day's shifts, removing its assignments after a confirmation. Refused once a shift of the day has started or has a handover. At the day boundary: a new shift already covered by an adjacent day's shift is not created (8-8-8 night after a 12-12 day), an adjacent **empty** shift fully covered by a new one is removed, any other overlap is refused.
+- A scheme's `is_active` means "available"; which scheme a day uses is decided by the shifts generated for it. Generating creates the missing shifts for a date range from one scheme, skips existing ones, and refuses days where it would overlap shifts of a **different** scheme.
 - An empty shift (no operators, no handover) can be deleted; otherwise it stays.
 - Assignment rules: an operator cannot be on two overlapping shifts (blocked, e.g. 12-8-8 morning + noon). An overlapping constraint is a **warning** only (shown on the board and in the picker).
 - Constraint submission: per person (operators only), date-time range + reason; editable and deletable. The UI sends naive `YYYY-MM-DDTHH:MM`, which the server reads as Israel time.

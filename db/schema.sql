@@ -32,11 +32,14 @@ CREATE TABLE people (
     service         service_type NOT NULL,
     photo_url       TEXT,                          -- shift_operator only
     red_phone       TEXT,                          -- other only
+    color           TEXT,                          -- shift_operator only: '#rrggbb', highlights their shifts
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT chk_photo_only_operator CHECK (category = 'shift_operator' OR photo_url IS NULL),
-    CONSTRAINT chk_redphone_only_other CHECK (category = 'other' OR red_phone IS NULL)
+    CONSTRAINT chk_redphone_only_other CHECK (category = 'other' OR red_phone IS NULL),
+    CONSTRAINT chk_color_only_operator CHECK (category = 'shift_operator' OR color IS NULL),
+    CONSTRAINT chk_color_format CHECK (color IS NULL OR color ~ '^#[0-9a-f]{6}$')
 );
 
 -- App users (login). Linked to a person.

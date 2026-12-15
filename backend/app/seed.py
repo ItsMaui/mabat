@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.config import TZ
 from app.db import SessionLocal
+from app.validation import OPERATOR_COLORS
 from app.security import hash_password
 from app.shifts import shift_bounds
 
@@ -76,10 +77,10 @@ def seed(session: Session) -> None:
         full = next(names)
         while full.split()[0] not in LATIN or any(o[1].split()[0] == full.split()[0] for o in operators):
             full = next(names)
-        pid = ins(session, """INSERT INTO people (category, full_name, rank, phone, personal_number, service)
-                              VALUES ('shift_operator', :n, :r, :p, :pn, :s)""",
+        pid = ins(session, """INSERT INTO people (category, full_name, rank, phone, personal_number, service, color)
+                              VALUES ('shift_operator', :n, :r, :p, :pn, :s, :c)""",
                   n=full, r=rng.choice(OPERATOR_RANKS), p=fake_phone(), pn=str(next(pn)),
-                  s="regular" if i < 9 else "reserve")
+                  s="regular" if i < 9 else "reserve", c=OPERATOR_COLORS[i % len(OPERATOR_COLORS)])
         operators.append((pid, full))
 
     others = []

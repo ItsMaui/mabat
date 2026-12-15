@@ -16,7 +16,7 @@ from app.crud import get_or_404, register_crud
 from app.deps import AuditedSession, current_user
 from app.errors import api_error
 from app.models import Approver, Person, Shift, ShiftAssignment, User
-from app.validation import Name, PersonalNumber, Phone, partial
+from app.validation import OPERATOR_COLORS, Color, Name, PersonalNumber, Phone, partial
 
 router = APIRouter(tags=["people"])
 
@@ -43,6 +43,7 @@ class PersonIn(BaseModel):
     personal_number: PersonalNumber
     service: Literal["regular", "reserve"]
     red_phone: Phone | None = None
+    color: Color | None = None  # shift_operator only; picked automatically when omitted
 
 
 class PersonOut(PersonIn):
@@ -55,16 +56,28 @@ class PersonOut(PersonIn):
 
 def person_out(p: Person, username: str | None = None) -> PersonOut:
     return PersonOut(id=p.id, category=p.category, full_name=p.full_name, rank=p.rank, phone=p.phone,
-                     personal_number=p.personal_number, service=p.service, red_phone=p.red_phone,
+                     personal_number=p.personal_number, service=p.service, red_phone=p.red_phone, color=p.color,
                      photo_url=p.photo_url, is_active=p.is_active, username=username, updated_at=p.updated_at)
+
+
+def next_operator_color(session: Session, exclude_id: uuid.UUID | None = None) -> str:
+    """The palette color used by the fewest active operators (first in palette order on ties)."""
+    q = select(Person.color).where(Person.category == "shift_operator", Person.is_active, Person.color.is_not(None))
+    if exclude_id is not None:
+        q = q.where(Person.id != exclude_id)
+    used = list(session.scalars(q))
+    return min(OPERATOR_COLORS, key=lambda c: (used.count(c), OPERATOR_COLORS.index(c)))
 
 
 def _validate_person(session: Session, person: Person, data: dict) -> None:
     # Fields that only exist for one category are cleared for the other (spec 3.1).
     if person.category == "shift_operator":
         person.red_phone = None
+        if person.color is None:
+            person.color = next_operator_color(session, person.id)
     else:
         person.photo_url = None
+        person.color = None
 
     old = inspect(person).attrs.category.history.deleted
     if person.id is None or not old or old[0] == person.category:

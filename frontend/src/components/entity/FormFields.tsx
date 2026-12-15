@@ -1,4 +1,4 @@
-import { NumberInput, PasswordInput, SegmentedControl, Select, Stack, Switch, Text, TextInput } from "@mantine/core";
+import { ColorInput, NumberInput, PasswordInput, SegmentedControl, Select, Stack, Switch, Text, TextInput } from "@mantine/core";
 import type { UseFormReturnType } from "@mantine/form";
 import { he } from "../../he";
 
@@ -7,8 +7,9 @@ export type Values = Record<string, any>; // eslint-disable-line @typescript-esl
 export interface FieldDef {
   key: string;
   label?: string; // defaults to he.fields[key]
-  kind: "text" | "select" | "segmented" | "time" | "number" | "switch" | "password";
+  kind: "text" | "select" | "segmented" | "time" | "number" | "switch" | "password" | "color";
   options?: { value: string; label: string }[];
+  swatches?: string[]; // kind "color"
   required?: boolean;
   ltr?: boolean;
   placeholder?: string;
@@ -76,6 +77,20 @@ export function FormFields({ fields, form }: { fields: FieldDef[]; form: UseForm
             case "time":
               return (
                 <TextInput key={f.key} {...common} {...form.getInputProps(f.key)} dir="ltr" placeholder="HH:MM" maxLength={5} w={140} />
+              );
+            case "color":
+              return (
+                <ColorInput
+                  key={f.key} {...common}
+                  {...form.getInputProps(f.key)}
+                  format="hex"
+                  swatches={f.swatches}
+                  swatchesPerRow={7}
+                  withPicker={false}
+                  disallowInput
+                  dir="ltr"
+                  w={220}
+                />
               );
             default:
               return <TextInput key={f.key} {...common} {...form.getInputProps(f.key)} dir={f.ltr ? "ltr" : undefined} />;

@@ -1,4 +1,4 @@
-import { Avatar, Badge, Group, Text, Tooltip } from "@mantine/core";
+import { Badge, Group, Text, Tooltip } from "@mantine/core";
 import type {
   Approver,
   Equipment,
@@ -9,7 +9,8 @@ import type {
   Unit,
 } from "../../api";
 import type { EntityConfig } from "../../components/entity/EntityPage";
-import { initials } from "../../components/UserMenu";
+import { OperatorAvatar } from "../../components/OperatorAvatar";
+import { leastUsedColor, OPERATOR_COLORS } from "../../colors";
 import { he } from "../../he";
 import { toOptions, useList, useSave } from "../../hooks";
 import { PhotoSection } from "./PhotoSection";
@@ -19,6 +20,7 @@ const nullIfEmpty = (v: unknown) => (typeof v === "string" && v.trim() === "" ? 
 const Ltr = ({ children }: { children: string | null }) => <span dir="ltr">{children ?? "—"}</span>;
 
 export function usePeopleConfig(canWrite: boolean): EntityConfig<Person> {
+  const { data: people } = useList<Person>("/people");
   return {
     path: "/people",
     auditType: "people",
@@ -30,9 +32,7 @@ export function usePeopleConfig(canWrite: boolean): EntityConfig<Person> {
         key: "full_name",
         render: (p) => (
           <Group gap="xs" wrap="nowrap">
-            <Avatar src={p.photo_url} size="sm" radius="xl" color="cyan">
-              {initials(p.full_name)}
-            </Avatar>
+            <OperatorAvatar person={p} size={26} />
             <Text size="sm">{p.full_name}</Text>
           </Group>
         ),
@@ -65,6 +65,14 @@ export function usePeopleConfig(canWrite: boolean): EntityConfig<Person> {
       { key: "personal_number", kind: "text", required: true, ltr: true },
       { key: "service", kind: "segmented", options: enumOptions("service"), required: true },
       { key: "red_phone", kind: "text", ltr: true, visible: (v) => v.category === "other" },
+      {
+        key: "color",
+        kind: "color",
+        swatches: OPERATOR_COLORS,
+        required: true,
+        description: he.shifts.colorHint,
+        visible: (v) => v.category === "shift_operator",
+      },
     ],
     initial: (p) => ({
       category: p?.category ?? "shift_operator",
@@ -74,8 +82,15 @@ export function usePeopleConfig(canWrite: boolean): EntityConfig<Person> {
       personal_number: p?.personal_number ?? "",
       service: p?.service ?? "regular",
       red_phone: p?.red_phone ?? "",
+      color:
+        p?.color ??
+        leastUsedColor((people ?? []).filter((o) => o.category === "shift_operator" && o.is_active).map((o) => o.color)),
     }),
-    toBody: (v) => ({ ...v, red_phone: v.category === "other" ? nullIfEmpty(v.red_phone) : null }),
+    toBody: (v) => ({
+      ...v,
+      red_phone: v.category === "other" ? nullIfEmpty(v.red_phone) : null,
+      color: v.category === "shift_operator" ? v.color : null,
+    }),
     extra: (p) => <PhotoSection person={p} canWrite={canWrite} />,
   };
 }
