@@ -180,13 +180,28 @@ function BoardTable({
   }, [board.shifts]);
   const now = Date.now();
 
+  // Days run across the top (one column per day); each shift type is a row.
   return (
-    <Table withColumnBorders verticalSpacing="xs" className={classes.board}>
+    <Table withColumnBorders verticalSpacing="xs" className={classes.board} miw={1100}>
       <Table.Thead>
         <Table.Tr>
-          <Table.Th w={120}>{he.shifts.day}</Table.Th>
-          {board.columns.map((c) => (
-            <Table.Th key={c.shift_type_id}>
+          <Table.Th w={130}>{he.shifts.shift}</Table.Th>
+          {board.days.map((day) => (
+            <Table.Th key={day} className={day === today ? classes.todayHead : undefined}>
+              <Text fw={700} size="sm">
+                {fmtDayWeekday(day)}
+              </Text>
+              <Text size="xs" c="dimmed" className="tabular">
+                {fmtDay(day)}
+              </Text>
+            </Table.Th>
+          ))}
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {board.columns.map((c) => (
+          <Table.Tr key={c.shift_type_id}>
+            <Table.Td className={classes.typeCell}>
               <Text fw={700} size="sm">
                 {c.name}
                 {multiScheme && (
@@ -199,28 +214,14 @@ function BoardTable({
               <Text size="xs" c="dimmed" className="tabular">
                 {hhmm(c.start_time)}–{hhmm(c.end_time)}
               </Text>
-            </Table.Th>
-          ))}
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {board.days.map((day) => (
-          <Table.Tr key={day} className={day === today ? classes.today : undefined}>
-            <Table.Td>
-              <Text fw={500} size="sm">
-                {fmtDayWeekday(day)}
-              </Text>
-              <Text size="xs" c="dimmed" className="tabular">
-                {fmtDay(day)}
-              </Text>
             </Table.Td>
-            {board.columns.map((c) => {
+            {board.days.map((day) => {
               const s = byKey.get(`${day}|${c.shift_type_id}`);
-              if (!s) return <Table.Td key={c.shift_type_id} className={classes.empty} />;
+              if (!s) return <Table.Td key={day} className={classes.empty} />;
               const isNow = new Date(s.starts_at).getTime() <= now && now < new Date(s.ends_at).getTime();
               const isPast = new Date(s.ends_at).getTime() <= now;
               return (
-                <Table.Td key={c.shift_type_id} p={0} className={isNow ? classes.now : isPast ? classes.past : undefined}>
+                <Table.Td key={day} p={0} className={isNow ? classes.now : isPast ? classes.past : undefined}>
                   <UnstyledButton className={classes.cell} onClick={() => onCell(s, c)}>
                     <ShiftCell shift={s} isNow={isNow} />
                   </UnstyledButton>

@@ -158,7 +158,7 @@ Managed in settings. No code changes needed when rules change.
 - Shift types configurable (name, start time, end time; may cross midnight).
 - Concrete shift times are built from Asia/Jerusalem wall-clock times, so DST nights are 1h shorter/longer.
 - Overlaps are allowed: "current shift" may be several shifts. For the audit stamp, a user's shift is the active shift they are assigned to, otherwise the most recently started active shift.
-- Weekly board (Sunday–Saturday): rows = days, columns = the shift types used that week; assign one or more **shift operators only** per shift. A shift's row is the Israel date of its start.
+- Weekly board (Sunday–Saturday): **columns = days** (across the top), **rows = the shift types used that week**; assign one or more **shift operators only** per shift. A shift's day is the Israel date of its start.
 - A scheme's `is_active` means "available"; which scheme a week uses is decided by the shifts generated for it. Generating creates the missing shifts for a date range from one scheme, skips existing ones, and refuses days where it would overlap shifts of a **different** scheme.
 - An empty shift (no operators, no handover) can be deleted; otherwise it stays.
 - Assignment rules: an operator cannot be on two overlapping shifts (blocked, e.g. 12-8-8 morning + noon). An overlapping constraint is a **warning** only (shown on the board and in the picker).

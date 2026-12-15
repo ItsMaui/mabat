@@ -132,6 +132,7 @@ export const he = {
     thisWeek: "השבוע",
     week: (from: string, to: string) => `שבוע ${from} – ${to}`,
     day: "יום",
+    shift: "משמרת",
     assign: "שיבוץ",
     assignTitle: "שיבוץ סמב\"צים",
     operators: "סמב\"צים",

@@ -10,8 +10,13 @@
 .cell:hover {
   background: var(--mantine-color-gray-0);
 }
-.today td:first-child {
-  border-inline-start: 4px solid var(--mantine-color-cyan-6);
+.todayHead {
+  color: var(--mantine-color-cyan-8);
+  background: var(--mantine-color-cyan-0);
+  border-block-end: 3px solid var(--mantine-color-cyan-6) !important;
+}
+.typeCell {
+  background: var(--mantine-color-gray-0);
 }
 .now {
   background: var(--mantine-color-cyan-light);
