@@ -251,6 +251,11 @@ Cards/widgets:
 
 Auto-refresh (polling every 30–60s is fine for MVP).
 
+**Implementation notes**
+- One read-only snapshot: `GET /api/dashboard` (`backend/app/api/dashboard.py`), polled every 30 s by the home screen `/`.
+- Contents: current and next shifts; open incidents (oldest first); works today / tomorrow (draft…in progress, by their date range); works pending approval (not yet ended); outages of approved / in-progress works active now, plus those starting in the next 24 h; active equipment that is `down`, with `down_since` from `audit_log` (last status change or creation); the pending handover (draft or locking) and the last finished one (completed / skipped).
+- Screen: a "watch band" in the shell's night color (current shift, time left and a progress track, operators with photos; next shift; handover state) above panels for incidents, works, outages, approvals and equipment. Every item links to its record (`?open=<id>`).
+
 ### 4.8 Daily Order → PowerPoint — Phase 2
 Aggregate all system data into a formatted `.pptx` from a fixed template (`python-pptx`), RTL Hebrew.
 
@@ -292,7 +297,7 @@ Status: ✅ = done.
 6. ✅ **Incidents.**
 7. ✅ **Handover + lock** — generation job, checklist, middleware lock, skip job, last-2 history.
 8. ✅ **Audit log UI** — entity history tabs + central screen.
-9. **Dashboard.**
+9. ✅ **Dashboard.**
 10. **Orders** — template, form, PDF export.
 
 Each step: working end-to-end before moving on.

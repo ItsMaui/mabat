@@ -369,3 +369,39 @@ export interface LogFilters {
   users: { id: string; name: string }[];
   shifts: { id: string; label: string; starts_at: string }[];
 }
+
+export interface DashboardOutage {
+  id: string;
+  work_id: string;
+  purpose: string;
+  outage_type_name: string;
+  site_names: string[];
+  starts_at: string;
+  ends_at: string;
+}
+export interface DashboardHandover {
+  id: string;
+  status: "pending" | "completed" | "skipped";
+  outgoing: Shift;
+  incoming: Shift;
+  completed_at: string | null;
+  completed_by_name: string | null;
+  items_open: number;
+  items_acknowledged: number;
+  locked: boolean;
+  lock_ends_at: string;
+}
+export interface Dashboard {
+  now: string;
+  current_shifts: Shift[];
+  next_shifts: Shift[];
+  incidents_open: Incident[];
+  works_today: Work[];
+  works_tomorrow: Work[];
+  works_pending: Work[];
+  outages_active: DashboardOutage[];
+  outages_upcoming: DashboardOutage[];
+  equipment_down: { id: string; type_name: string; serial_number: string; unit_name: string; down_since: string | null }[];
+  handover_pending: DashboardHandover | null;
+  handover_last: DashboardHandover | null;
+}

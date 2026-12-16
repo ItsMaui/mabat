@@ -203,6 +203,21 @@ def seed(session: Session) -> None:
                                         SELECT min(approver_id::text)::uuid FROM work_approvals WHERE work_id = :w)"""),
                             {"w": wid, "v": verdict, "n": note})
 
+    # a work running right now, so the dashboard has an active and an upcoming outage at any hour
+    hour = datetime.now(TZ).replace(minute=0, second=0, microsecond=0)
+    wid = ins(session, """INSERT INTO works (purpose, date_from, date_to, time_from, time_to, executor_id, status)
+                          VALUES (:p, :df, :dt, '00:00', '23:59', :e, 'in_progress')""",
+              p="עבודות חשמל במתחם", df=today, dt=today + timedelta(days=1), e=executors[1])
+    session.execute(text("INSERT INTO work_sites (work_id, site_id) VALUES (:w, :s)"), {"w": wid, "s": sites[6]})
+    for idx, h_from, h_to in [(0, -1, 2), (1, 5, 7)]:
+        session.execute(text("""INSERT INTO work_outages (work_id, outage_type_id, starts_at, ends_at)
+                                VALUES (:w, :o, :s, :e)"""),
+                        {"w": wid, "o": outages[idx], "s": hour + timedelta(hours=h_from),
+                         "e": hour + timedelta(hours=h_to)})
+    session.execute(text("""INSERT INTO work_approvals (work_id, approver_id, status, updated_at)
+                            SELECT work_id, approver_id, 'approved', now() FROM work_required_approvers
+                            WHERE work_id = :w"""), {"w": wid})
+
     # --- incidents ----------------------------------------------------------
     equipment = session.scalars(text("SELECT id FROM equipment ORDER BY serial_number")).all()
     users = session.scalars(text("SELECT id FROM users ORDER BY username")).all()

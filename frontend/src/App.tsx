@@ -3,6 +3,7 @@ import { RequireAuth } from "./auth";
 import { AppLayout } from "./components/AppLayout";
 import { LoginPage } from "./pages/LoginPage";
 import { IncidentsPage } from "./pages/incidents/IncidentsPage";
+import { DashboardPage } from "./pages/dashboard/DashboardPage";
 import { AuditPage } from "./pages/audit/AuditPage";
 import { HandoverPage } from "./pages/handover/HandoverPage";
 import { WorksPage } from "./pages/works/WorksPage";
@@ -45,7 +46,7 @@ export function App() {
           </RequireAuth>
         }
       >
-        {NAV.filter((n) => n.path !== "/descriptors" && n.path !== "/shifts" && n.path !== "/works" && n.path !== "/incidents" && n.path !== "/handover" && n.path !== "/audit").map((n) => (
+        {NAV.filter((n) => n.path !== "/descriptors" && n.path !== "/shifts" && n.path !== "/works" && n.path !== "/incidents" && n.path !== "/handover" && n.path !== "/audit" && n.path !== "/").map((n) => (
           <Route key={n.path} path={n.path} element={<PlaceholderPage title={n.label} />} />
         ))}
         <Route path="/descriptors/:kind?" element={<DescriptorsPage />} />
@@ -54,6 +55,7 @@ export function App() {
         <Route path="/incidents" element={<IncidentsPage />} />
         <Route path="/handover" element={<HandoverPage />} />
         <Route path="/audit" element={<AuditPage />} />
+        <Route path="/" element={<DashboardPage />} />
         <Route path="/settings" element={<RequireAdmin><Outlet /></RequireAdmin>}>
           <Route path="descriptors" element={<Navigate to="/descriptors" replace />} />
           <Route path="approval-rules" element={<ApprovalRulesPage />} />
