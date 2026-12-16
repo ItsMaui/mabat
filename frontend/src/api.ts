@@ -380,7 +380,7 @@ export interface IncidentDetail extends Incident {
 export type HandoverStatus = "pending" | "completed" | "skipped";
 export interface HandoverItem {
   id: string;
-  entity_type: "incident" | "work" | "outage" | "equipment";
+  entity_type: "incident" | "work" | "outage" | "equipment" | "log_entry";
   entity_id: string;
   kind: string;
   summary: string;
@@ -561,4 +561,21 @@ export interface SearchHit {
 export interface SearchResponse {
   q: string;
   groups: { kind: SearchKind; hits: SearchHit[]; more: boolean }[];
+}
+
+export type LogKind = "event" | "report" | "call" | "instruction" | "note";
+export interface OpsLogEntry {
+  id: string;
+  occurred_at: string;
+  kind: LogKind;
+  body: string;
+  is_important: boolean;
+  site: { id: string; name: string } | null;
+  equipment: { id: string; name: string } | null;
+  incident: { id: string; name: string } | null;
+  work: { id: string; name: string } | null;
+  shift: { id: string; label: string; name: string; starts_at: string } | null;
+  author_name: string | null;
+  created_at: string;
+  edited: boolean;
 }

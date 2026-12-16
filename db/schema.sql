@@ -329,6 +329,24 @@ CREATE TABLE incident_updates (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE log_entries (                        -- יומן מבצעי
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    occurred_at     TIMESTAMPTZ NOT NULL DEFAULT now(),   -- when it happened (default: when written)
+    kind            TEXT NOT NULL DEFAULT 'event'
+                    CHECK (kind IN ('event', 'report', 'call', 'instruction', 'note')),
+    body            TEXT NOT NULL CHECK (btrim(body) <> ''),
+    is_important    BOOLEAN NOT NULL DEFAULT FALSE,       -- must be acknowledged at the handover
+    site_id         UUID REFERENCES sites(id),
+    equipment_id    UUID REFERENCES equipment(id),
+    incident_id     UUID REFERENCES incidents(id),
+    work_id         UUID REFERENCES works(id),
+    shift_id        UUID REFERENCES shifts(id) ON DELETE SET NULL,  -- the shift at occurred_at
+    created_by      UUID REFERENCES users(id),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_log_entries_occurred ON log_entries (occurred_at DESC);
+
 -- ---------------------------------------------------------------------
 -- 9. ORDERS (פקודות)
 -- ---------------------------------------------------------------------
@@ -376,7 +394,7 @@ CREATE TABLE handovers (
 CREATE TABLE handover_items (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     handover_id     UUID NOT NULL REFERENCES handovers(id) ON DELETE CASCADE,
-    entity_type     TEXT NOT NULL,                 -- 'incident' | 'work' | 'outage' | 'equipment'
+    entity_type     TEXT NOT NULL,                 -- 'incident' | 'work' | 'outage' | 'equipment' | 'log_entry'
     entity_id       UUID NOT NULL,
     kind            TEXT NOT NULL,                 -- why it is in the report, e.g. incident_open, work_next (UI label)
     summary         TEXT NOT NULL,                 -- frozen text shown in report
@@ -506,7 +524,7 @@ BEGIN
         'incidents','incident_updates',
         'order_templates','orders',
         'handovers','handover_items','schedule_rules',
-        'platforms','supernova_packages','map_settings','luxury_items'
+        'platforms','supernova_packages','map_settings','luxury_items','log_entries'
     ] LOOP
         EXECUTE format(
             'CREATE TRIGGER trg_audit_%1$s AFTER INSERT OR UPDATE OR DELETE ON %1$I
@@ -514,7 +532,7 @@ BEGIN
     END LOOP;
 
     FOREACH t IN ARRAY ARRAY['people','sites','equipment','works','orders','schedule_rules',
-                             'supernova_packages','map_settings','luxury_items'] LOOP
+                             'supernova_packages','map_settings','luxury_items','log_entries'] LOOP
         EXECUTE format(
             'CREATE TRIGGER trg_touch_%1$s BEFORE UPDATE ON %1$I
              FOR EACH ROW EXECUTE FUNCTION touch_updated_at();', t);

@@ -15,7 +15,7 @@ from sqlalchemy import and_, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.config import TZ
-from app.models import Equipment, Handover, HandoverItem, Incident, Shift, Work, WorkOutage
+from app.models import Equipment, Handover, HandoverItem, Incident, LogEntry, Shift, Work, WorkOutage
 
 DRAFT_BEFORE = timedelta(minutes=30)
 GRACE = timedelta(minutes=60)
@@ -23,7 +23,7 @@ SKIPPED_MESSAGE = "Handover not performed"
 _ADVISORY_KEY = 7_407_001  # one tick at a time across API workers
 
 # Display order of entity groups; inside a group open items come first.
-ENTITY_ORDER = {"incident": 0, "work": 1, "outage": 2, "equipment": 3}
+ENTITY_ORDER = {"incident": 0, "work": 1, "outage": 2, "equipment": 3, "log_entry": 4}
 
 
 @dataclass(frozen=True)
@@ -129,6 +129,15 @@ def collect_items(session: Session, outgoing: Shift, incoming: Shift) -> list[It
             items.append(ItemDraft("equipment", e.id, "equipment_down", summary, True))
         else:
             items.append(ItemDraft("equipment", e.id, "equipment_up", summary, False))
+
+    # Operations log: what was written during the shift; an important entry must be acknowledged.
+    for entry in session.scalars(select(LogEntry).where(LogEntry.occurred_at >= start, LogEntry.occurred_at < end)
+                                 .order_by(LogEntry.occurred_at)):
+        summary = f"{_local(entry.occurred_at)} — {entry.body}"
+        if entry.is_important:
+            items.append(ItemDraft("log_entry", entry.id, "log_important", summary, True))
+        else:
+            items.append(ItemDraft("log_entry", entry.id, "log_entry", summary, False))
     return items
 
 

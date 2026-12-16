@@ -29,7 +29,7 @@ DEV_PASSWORD = "mabat123"
 rng = random.Random(42)  # deterministic
 
 TABLES = [
-    "handover_items", "handovers", "orders", "order_templates", "incident_updates", "incidents",
+    "log_entries", "handover_items", "handovers", "orders", "order_templates", "incident_updates", "incidents",
     "work_approvals", "work_outages", "work_sites", "works", "shift_constraints", "shift_assignments",
     "shifts", "shift_types", "shift_schemes", "approval_rules", "outage_types", "approvers",
     "luxury_items", "supernova_packages", "platforms",
@@ -283,6 +283,7 @@ def seed(session: Session) -> None:
                             {"i": iid, "b": body, "u": rng.choice(users), "t": now - timedelta(hours=n_ago)})
 
     seed_history(session, sites, equipment, outages, executors, users)
+    seed_log(session, sites, equipment, users)
 
 
 HISTORY_INCIDENTS = ["אין קליטה בממסר", "נפילת קו תמסורת", "תקלת הספק בכלי", "רעש בקו הרדיו", "ניתוק סיב",
@@ -349,6 +350,40 @@ def seed_history(session: Session, sites, equipment, outages, executors, users) 
             session.execute(text("""INSERT INTO audit_log (entity_type, entity_id, action, changes, created_at)
                                     VALUES ('equipment', :e, 'update', CAST(:c AS jsonb), :t)"""),
                             {"e": eid, "t": at, "c": json.dumps({"status": {"old": old, "new": new}})})
+
+
+LOG_ENTRIES = [  # (kind, text, important, link: None / "site" / "equipment")
+    ("call", "שיחה עם קצין התקשוב החטיבתי: ביקש עדכון על מצב הקשר באתר", False, "site"),
+    ("report", "דיווח מהשטח: הכלי חזר לשדר אחרי איפוס", False, "equipment"),
+    ("event", "הפסקת חשמל קצרה במתחם, הגנרטור נכנס לפעולה", True, "site"),
+    ("instruction", "הנחיית רמ\"ח: לא לבצע עבודות טיפוס עד להודעה חדשה בגלל רוחות", True, None),
+    ("note", "בדיקת קשר שגרתית עם כל האתרים, ללא חריגים", False, None),
+    ("call", "גורם מאשר עדכן שהאישור לעבודה יגיע מחר בבוקר", False, None),
+    ("event", "התראת עומס בנתב, נבדק ונמצא תקין", False, "equipment"),
+    ("report", "צוות טכני יצא לאתר לבדיקת האנטנה", False, "site"),
+    ("instruction", "להעביר דיווח מצב כלים לקצין המבצעים עד 07:00", True, None),
+    ("note", "הוחלף מצבר בעמדת הגיבוי", False, None),
+]
+
+
+def seed_log(session: Session, sites, equipment, users) -> None:
+    """Operations log entries for the last three days (several per shift)."""
+    now = datetime.now(TZ)
+    t = now - timedelta(days=3)
+    while True:
+        t += timedelta(hours=rng.uniform(1.5, 5))
+        if t > now - timedelta(minutes=20):
+            break
+        kind, body, important, link = rng.choice(LOG_ENTRIES)
+        session.execute(text("""
+            INSERT INTO log_entries (occurred_at, kind, body, is_important, site_id, equipment_id, shift_id,
+                                     created_by, created_at, updated_at)
+            VALUES (:t, :k, :b, :imp, :s, :e,
+                    (SELECT id FROM shifts WHERE starts_at <= :t AND ends_at > :t ORDER BY starts_at DESC LIMIT 1),
+                    :u, :t, :t)"""),
+            {"t": t, "k": kind, "b": body, "imp": important, "u": rng.choice(users),
+             "s": rng.choice(sites) if link == "site" else None,
+             "e": rng.choice(equipment) if link == "equipment" else None})
 
 
 def seed_handovers(session: Session) -> None:

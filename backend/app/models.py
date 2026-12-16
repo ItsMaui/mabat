@@ -420,3 +420,28 @@ class MapSettings(Base):
     tile_url: Mapped[str | None] = mapped_column(Text)
     max_zoom: Mapped[int] = mapped_column(SmallInteger)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class LogEntry(Base):
+    """יומן מבצעי: a timestamped entry of the shift, optionally linked to a record."""
+    __tablename__ = "log_entries"
+    id: Mapped[uuid.UUID] = _pk()
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    kind: Mapped[str] = mapped_column(Text, server_default="event")
+    body: Mapped[str] = mapped_column(Text)
+    is_important: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    site_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sites.id"))
+    equipment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("equipment.id"))
+    incident_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("incidents.id"))
+    work_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("works.id"))
+    shift_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("shifts.id", ondelete="SET NULL"))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    site: Mapped[Site | None] = relationship(lazy="joined")
+    equipment: Mapped[Equipment | None] = relationship(lazy="joined")
+    incident: Mapped[Incident | None] = relationship(lazy="joined")
+    work: Mapped[Work | None] = relationship(lazy="joined")
+    shift: Mapped[Shift | None] = relationship(lazy="joined")
+    author: Mapped[User | None] = relationship(lazy="joined")

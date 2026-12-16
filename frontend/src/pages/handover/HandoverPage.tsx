@@ -12,7 +12,7 @@ import { he } from "../../he";
 import { useCan } from "../../auth";
 import classes from "./Handover.module.css";
 
-const GROUPS: HandoverItem["entity_type"][] = ["incident", "work", "outage", "equipment"];
+const GROUPS: HandoverItem["entity_type"][] = ["incident", "work", "outage", "equipment", "log_entry"];
 
 function useNow(ms = 15_000) {
   const [now, setNow] = useState(Date.now());

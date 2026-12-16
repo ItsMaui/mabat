@@ -55,7 +55,7 @@ This document is the single source of truth for building the system. Companion f
 - Settings menu (admin): manage all descriptors, approval rules, shift types, order templates, users
 
 ### 2.2 Navigation
-Dashboard · עבודות · תקלות · פקודות · משמרות · חפיפה · מתארים · מפה · דוחות · יומן עדכונים
+Dashboard · עבודות · תקלות · פקודות · משמרות · יומן מבצעי · חפיפה · מתארים · מפה · דוחות · יומן עדכונים
 
 ---
 
@@ -380,6 +380,24 @@ A search field in the top bar (also Ctrl+K / ⌘K or `/` from anywhere) opens a 
 - `frontend/src/pages/wall/WallPage.tsx`, outside the app shell. Settings per workstation (`localStorage` `mabat-wall`): which screens, seconds per screen (30 s – 5 min), display size (100 / 125 / 150 %, CSS `zoom`). Keys: space pauses / resumes, arrows change screen, F toggles full screen. The pointer and the controls fade after 4 s without movement. The lock banner shows here too.
 - The session stays alive while the wall runs: `POST /api/auth/refresh` (every hour) issues a fresh token for the logged-in user.
 
+
+### 4.15 Operations log (יומן מבצעי) — Phase 2 (implemented)
+Screen `/log` (nav "יומן מבצעי"): what happened during the shift, in order — calls, reports, instructions, events, notes. A quick entry box on top (Ctrl+Enter writes): the text, a kind, the time (default now; a typed time after now means yesterday), an optional link to one record (an open incident, a live work, a site or equipment) and "important for the handover". Below, the entries by day, newest first, with a mark where each shift starts; filters: dates (default the last 3 days), kind, text, important only. Each entry can be edited or deleted (both kept in the audit log); Excel export.
+
+| Field | Column | |
+|---|---|---|
+| מועד | `occurred_at` | default now, never in the future (5 min slack; 422 `occurred_in_future`) |
+| סוג | `kind` | `event` אירוע / `report` דיווח / `call` שיחה / `instruction` הנחיה / `note` הערה |
+| רישום | `body` | required, up to 4000 chars |
+| חשוב לחפיפה | `is_important` | |
+| קישור | `site_id` / `equipment_id` / `incident_id` / `work_id` | optional |
+| משמרת | `shift_id` | set by the server: the shift at `occurred_at` (the writer's own shift when several are active) |
+
+**Implementation notes**
+- Table `log_entries` (migration 0011), API `backend/app/api/log.py`: `GET /api/log?date_from&date_to&kind&important&q&shift_id&record_id` (newest first, up to 1000), `POST`, `PUT /{id}`, `DELETE /{id}`. Editors and up write; viewers read.
+- Handover (4.5): every entry of the outgoing shift is an item (`entity_type 'log_entry'`): `log_important` must be acknowledged ("עברתי"), `log_entry` is for reading. Daily order (4.8): a section with the day's important entries.
+- Seed: a few entries per shift over the last 3 days.
+
 ---
 
 ## 5. Data Model Summary
@@ -391,7 +409,7 @@ people, users (role), units, sites, equipment_types, equipment, platforms, super
 approvers, outage_types, approval_rules,
 shift_schemes, shift_types, shifts, shift_assignments, shift_constraints, schedule_rules,
 works, work_sites, work_outages, work_approvals,
-incidents, incident_updates,
+incidents, incident_updates, log_entries,
 order_templates, orders,
 handovers, handover_items, map_settings,
 audit_log

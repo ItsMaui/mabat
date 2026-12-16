@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.config import TZ
 from app.files import files_dir
-from app.models import Equipment, Incident, OrderTemplate, Shift, Work, WorkOutage
+from app.models import Equipment, Incident, LogEntry, OrderTemplate, Shift, Work, WorkOutage
 from app.shifts import DayRules
 
 FONT = "Arial"  # on every office machine, Hebrew included; nothing to bundle
@@ -53,11 +53,13 @@ T = {
     "outages": "השבתות",
     "incidents": "תקלות פתוחות",
     "equipment": "כלים למטה",
+    "log": "יומן מבצעי: רישומים חשובים",
     "none_shifts": "אין משמרות ליום זה",
     "none_works": "אין עבודות ליום זה",
     "none_outages": "אין השבתות ליום זה",
     "none_incidents": "אין תקלות פתוחות",
     "none_equipment": "כל הכלים למעלה",
+    "none_log": "אין רישומים חשובים ביומן ליום זה",
     "kpi_operators": "סמב\"צים במשמרות",
     "kpi_works": "עבודות",
     "kpi_outages": "השבתות",
@@ -68,6 +70,7 @@ T = {
     "col_approvals": "אישורים", "col_type": "סוג השבתה", "col_from": "מ-", "col_to": "עד",
     "col_where": "אתר / כלי", "col_description": "תיאור", "col_opened": "נפתחה", "col_age": "פתוחה",
     "col_equipment": "כלי", "col_unit": "יחידה", "col_grid": "נ.צ", "col_since": "למטה מאז",
+    "col_time": "שעה", "col_entry": "רישום", "col_author": "רשם",
     "unassigned": "לא שובץ",
     "climbing": "טיפוס {h} מ׳",
     "approvals": "{ok}/{n} אישרו",
@@ -101,6 +104,7 @@ class DayData:
     outages: Section
     incidents: Section
     equipment: Section
+    log: Section
     operators: int
     logos: dict[str, Path | None]
 
@@ -195,6 +199,11 @@ def collect(session: Session, day: date, now: datetime | None = None,
                                                       .where(Equipment.status == "down", Equipment.is_active)
                                                       .order_by(down_since.asc().nulls_last()))]
 
+    log_rows = [[_ltr(_t(_local(e.occurred_at))), e.body, e.author.person.full_name if e.author else "—"]
+                for e in session.scalars(select(LogEntry).where(LogEntry.is_important, LogEntry.occurred_at >= lo,
+                                                                LogEntry.occurred_at < hi)
+                                         .order_by(LogEntry.occurred_at)).unique()]
+
     # the fixed logos of the chosen order template, else of the first active template that has logos
     if template is None:
         template = next((t for t in session.scalars(select(OrderTemplate).where(OrderTemplate.is_active)
@@ -216,6 +225,7 @@ def collect(session: Session, day: date, now: datetime | None = None,
                           incident_rows),
         equipment=Section("equipment", [(T["col_equipment"], 3.6), (T["col_unit"], 3.0), (T["col_grid"], 2.7),
                                         (T["col_since"], 3.0)], equipment_rows),
+        log=Section("log", [(T["col_time"], 1.2), (T["col_entry"], 8.6), (T["col_author"], 2.5)], log_rows),
         operators=len(operators),
         logos={k: _logo_path(logos.get(k)) for k in ("right", "left")},
     )
@@ -391,7 +401,7 @@ class Deck:
     def render(self) -> bytes:
         d = self.data
         self.title_slide()
-        for sec in (d.shifts, d.works, d.outages, d.incidents, d.equipment):
+        for sec in (d.shifts, d.works, d.outages, d.incidents, d.equipment, d.log):
             self.section(sec)
         total = len(self.prs.slides)
         for n, box in enumerate(self.page_boxes, start=2):

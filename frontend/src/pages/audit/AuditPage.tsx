@@ -33,6 +33,7 @@ const LINKS: Record<string, { path: string; open?: boolean }> = {
   platforms: { path: "/descriptors/platforms", open: true },
   supernova_packages: { path: "/descriptors/supernova", open: true },
   luxury_items: { path: "/descriptors/luxury", open: true },
+  log_entries: { path: "/log" },
   map_settings: { path: "/map" },
   approval_rules: { path: "/settings/approval-rules", open: true },
   users: { path: "/settings/users", open: true },
