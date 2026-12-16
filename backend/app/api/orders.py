@@ -11,7 +11,7 @@ from app.crud import get_or_404
 from app.deps import AuditedSession, CurrentUser, DbSession, current_user, require_admin
 from app.errors import api_error
 from app.models import Order, OrderTemplate
-from app.files import delete_image, save_image, serve_image
+from app.files import copy_image, delete_image, save_image, serve_image
 from app.orders import Logos, TemplateFields, TemplateSchema, clean_content
 from app.validation import Name, ShortText
 
@@ -24,8 +24,17 @@ class TemplateIn(TemplateFields):
     name: Name
 
 
+class TemplateUpdate(TemplateIn):
+    is_active: bool | None = None  # None: unchanged
+
+
+class TemplateCreate(TemplateIn):
+    copy_from: uuid.UUID | None = None  # duplicate: also copies that template's logos
+
+
 class TemplateOut(TemplateIn):
     id: uuid.UUID
+    is_active: bool
     logos: Logos
     orders_count: int
 
@@ -50,7 +59,8 @@ class OrderOut(BaseModel):
 def template_out(session, t: OrderTemplate) -> TemplateOut:
     n = len(session.scalars(select(Order.id).where(Order.template_id == t.id)).all())
     sc = TemplateSchema.model_validate(t.schema)
-    return TemplateOut(id=t.id, name=t.name, fields=sc.fields, logos=sc.logos, orders_count=n)
+    return TemplateOut(id=t.id, name=t.name, is_active=t.is_active, fields=sc.fields, logos=sc.logos,
+                       orders_count=n)
 
 
 def order_out(o: Order) -> OrderOut:
@@ -61,9 +71,10 @@ def order_out(o: Order) -> OrderOut:
 
 # ---------------------------------------------------------------- templates
 
-@router.get("/order-templates", response_model=list[TemplateOut])
+@router.get("/order-templates", response_model=list[TemplateOut])  # active first
 def list_templates(session: DbSession, _: CurrentUser):
-    return [template_out(session, t) for t in session.scalars(select(OrderTemplate).order_by(OrderTemplate.name))]
+    return [template_out(session, t) for t in session.scalars(
+        select(OrderTemplate).order_by(OrderTemplate.is_active.desc(), OrderTemplate.name))]
 
 
 @router.get("/order-templates/{template_id}", response_model=TemplateOut)
@@ -71,14 +82,58 @@ def get_template(template_id: uuid.UUID, session: DbSession, _: CurrentUser):
     return template_out(session, get_or_404(session, OrderTemplate, template_id))
 
 
+def _keep_one_active(session, t: OrderTemplate) -> None:
+    """Orders need a template: the last active one cannot be deactivated or deleted."""
+    others = session.scalars(select(OrderTemplate.id).where(OrderTemplate.is_active, OrderTemplate.id != t.id)).first()
+    if t.is_active and others is None:
+        raise api_error(status.HTTP_409_CONFLICT, "last_active_template")
+
+
+@router.post("/order-templates", response_model=TemplateOut, status_code=201,
+             dependencies=[Depends(require_admin)])
+def create_template(body: TemplateCreate, session: AuditedSession):
+    logos = Logos()
+    if body.copy_from:
+        src = TemplateSchema.model_validate(get_or_404(session, OrderTemplate, body.copy_from).schema).logos
+        logos = Logos(right=copy_image(src.right, "logos", "right"), left=copy_image(src.left, "logos", "left"))
+    t = OrderTemplate(name=body.name, schema=TemplateSchema(fields=body.fields, logos=logos).model_dump())
+    session.add(t)
+    try:
+        session.commit()
+    except Exception:
+        for url in (logos.right, logos.left):
+            delete_image(url, "logos")
+        raise
+    session.refresh(t)
+    return template_out(session, t)
+
+
 @router.put("/order-templates/{template_id}", response_model=TemplateOut,
             dependencies=[Depends(require_admin)])
-def update_template(template_id: uuid.UUID, body: TemplateIn, session: AuditedSession):
+def update_template(template_id: uuid.UUID, body: TemplateUpdate, session: AuditedSession):
     t = get_or_404(session, OrderTemplate, template_id)
+    if body.is_active is False:
+        _keep_one_active(session, t)
     t.name = body.name
     t.schema = TemplateSchema(fields=body.fields, logos=TemplateSchema.model_validate(t.schema).logos).model_dump()
+    if body.is_active is not None:
+        t.is_active = body.is_active
     session.commit()
     return template_out(session, t)
+
+
+@router.delete("/order-templates/{template_id}", status_code=204, dependencies=[Depends(require_admin)])
+def delete_template(template_id: uuid.UUID, session: AuditedSession) -> None:
+    """Only a template no order was made from; otherwise deactivate it."""
+    t = get_or_404(session, OrderTemplate, template_id)
+    if session.scalars(select(Order.id).where(Order.template_id == t.id)).first() is not None:
+        raise api_error(status.HTTP_409_CONFLICT, "template_in_use")
+    _keep_one_active(session, t)
+    logos = TemplateSchema.model_validate(t.schema).logos
+    session.delete(t)
+    session.commit()
+    for url in (logos.right, logos.left):
+        delete_image(url, "logos")
 
 
 Side = Literal["right", "left"]
@@ -137,6 +192,8 @@ def get_order(order_id: uuid.UUID, session: DbSession, _: CurrentUser):
 @router.post("/orders", response_model=OrderOut, status_code=201)
 def create_order(body: OrderIn, session: AuditedSession, user: CurrentUser):
     t = _template(session, body.template_id)
+    if not t.is_active:
+        raise api_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "inactive_reference", "template_id")
     o = Order(template_id=t.id, title=body.title, content=clean_content(t.schema, body.content), created_by=user.id)
     session.add(o)
     session.commit()

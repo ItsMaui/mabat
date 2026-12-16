@@ -17,6 +17,7 @@ CONSTRAINT_FIELDS = {
     "users_person_id_key": "person_id",
     "shift_schemes_name_key": "name",
     "shift_types_scheme_id_name_key": "name",
+    "order_templates_name_key": "name",
 }
 
 

@@ -159,13 +159,14 @@ Managed in settings. No code changes needed when rules change.
 
 ### 4.3 Orders (פקודות) — MVP
 - List of orders.
-- Create from a template (MVP: one template). Templates are JSON field definitions (`order_templates.schema`), orders store values (`orders.content`).
+- Create from a template. Templates are JSON field definitions (`order_templates.schema`), orders store values (`orders.content`).
 - Export to PDF (RTL, print-ready).
-- Phase 2: multiple templates.
+- Phase 2: multiple templates (implemented).
 
 **Implementation notes**
 - A template is a list of fields (`order_templates.schema = {"fields": [...]}`, checked by `backend/app/orders.py`): `key`, `label`, `type` (`text` / `date` / `select` / `textarea` / `section`), `required`, `options` (select), `banner` (one select at most: the classification, printed at the top and bottom of every page). Migration 0005 creates the general template (סיווג, תאריך, סימוכין, גורם מוציא, sections מצב / משימה / ביצוע / מנהלה / פיקוד וקשר, תפוצה, חותם). Admins edit it at `/settings/order-templates` (add, remove, reorder fields, live preview); `PUT /api/order-templates/{id}`. Removing a field hides its values in existing orders.
 - Two fixed logos (top right / top left of the first page) belong to the template: `schema.logos = {right, left}`, uploaded by admins in the template settings (`POST/DELETE /api/order-templates/{id}/logos/{right|left}`, JPG/PNG/WEBP up to 2MB, stored in `DATA_DIR/logos`, served by `/api/files/logos/<name>` to logged-in users). Editing the fields keeps them.
+- **Multiple templates** (phase 2): admins create a template (empty, or a copy of another: fields + its own copies of the logo files, `POST /api/order-templates {name, fields, copy_from?}`), deactivate / reactivate it (`PUT … {is_active}`, column `order_templates.is_active`, migration 0008) and delete it only while no order uses it (409 `template_in_use`). The last active template stays (409 `last_active_template`). An inactive template keeps its orders (they stay editable) but new orders refuse it (422 `inactive_reference`). Settings screen: a tile per template (fields, orders, inactive) above the editor (`?open=<id>`); actions menu: duplicate, deactivate, delete. "פקודה חדשה" on the orders list asks for the template when several are active (`/orders/new?template=<id>`). The daily order takes its logos and classification choices from a chosen active template (`template_id`, default: the first active one with logos).
 - API `backend/app/api/orders.py`: `/api/orders` list / get / create / update / delete. `content` keeps only the template's keys, trimmed; a missing required value, a bad date or an option not in the list is a 422 on `content.<key>`. An order's template cannot change.
 - Screens: list `/orders` (search in title and content), form `/orders/new` and `/orders/:id` (with history), paper view `/orders/:id/print` outside the app shell: A4, RTL; the browser prints it or saves it as PDF (no server dependency). Document layout from the template order: leading short fields = header grid, then the title, numbered sections, labelled long texts, trailing short fields = signature (`pages/orders/shared.ts: layout`). The classification sits in the table head and foot, which the browser repeats on each page.
 
@@ -273,7 +274,7 @@ Auto-refresh (polling every 30–60s is fine for MVP).
 Aggregate all system data into a formatted `.pptx` from a fixed template (`python-pptx`), RTL Hebrew.
 
 **Implementation notes**
-- `GET /api/daily-order?day=YYYY-MM-DD&classification=…` (any logged-in user) returns the deck, built on the fly from live data (`backend/app/daily_order.py`; nothing stored). Screen: "פקודת יום" on the orders list (day: today / tomorrow / any; classification from the order template's banner options, required when it has them).
+- `GET /api/daily-order?day=YYYY-MM-DD&classification=…` (any logged-in user) returns the deck, built on the fly from live data (`backend/app/daily_order.py`; nothing stored). Screen: "פקודת יום" on the orders list (day: today / tomorrow / any; with several active order templates, which one gives the logos; classification from that template's banner options, required when it has them).
 - Fixed design in code, 16:9, the app's night/sun palette, font Arial (present on every office machine): a title slide (the order template's two logos, the day, figures: operators on shift, works, outages, open incidents, equipment down) then one section each — the day's shifts (by `DayRules` day), works active that day (sites + climbing, daily hours, executor, status, approvals), outages overlapping the day, open incidents (age, status), equipment `down` (since, from `audit_log`). Long tables continue on more slides ("(המשך)"); an empty section says so. Classification at the top and bottom of every slide, page numbers in the footer.
 - RTL: python-pptx has no switch — paragraphs get `rtl="1"`, runs `lang="he-IL"` + a complex-script font, tables `rtl="1"`; numbers, times and ranges are wrapped in LRE…PDF so they read left to right.
 - The document's Hebrew text lives in `app/daily_order.py: T` (server-generated document; UI strings stay in `he.ts`).

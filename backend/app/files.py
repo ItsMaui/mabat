@@ -45,6 +45,19 @@ def delete_image(url: str | None, kind: str) -> None:
             (files_dir(kind) / name).unlink(missing_ok=True)
 
 
+def copy_image(url: str | None, kind: str, prefix: str) -> str | None:
+    """Copy a stored image under a new name (each owner deletes its own file); None if there is none."""
+    if not url or not url.startswith(f"/api/files/{kind}/"):
+        return None
+    name = url.rsplit("/", 1)[-1]
+    src = files_dir(kind) / name
+    if not IMAGE_NAME.match(name) or not src.is_file():
+        return None
+    new = f"{prefix}_{uuid.uuid4().hex[:8]}.{name.rsplit('.', 1)[-1]}"
+    (files_dir(kind) / new).write_bytes(src.read_bytes())
+    return f"/api/files/{kind}/{new}"
+
+
 def serve_image(kind: str, name: str) -> FileResponse:
     path = files_dir(kind) / name
     if not IMAGE_NAME.match(name) or not path.is_file():

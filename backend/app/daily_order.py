@@ -1,6 +1,6 @@
 """Daily order (פקודת יום, spec 4.8): the day's picture of the system as a PowerPoint deck, RTL Hebrew.
 
-Slides, in a fixed design: a title slide (logos of the order template, the day, headline figures), then one
+Slides, in a fixed design: a title slide (logos of the chosen order template, the day, headline figures), then one
 section per subject, each continued on more slides when long: the day's shifts, works, outages, open
 incidents and equipment that is down. Every slide carries the classification (top and bottom) when one is
 chosen. Hebrew text of the document lives in `T` (server-generated documents; the UI's strings are in he.ts).
@@ -136,7 +136,8 @@ def _logo_path(url: str | None) -> Path | None:
     return p if p.is_file() else None
 
 
-def collect(session: Session, day: date, now: datetime | None = None) -> DayData:
+def collect(session: Session, day: date, now: datetime | None = None,
+            template: OrderTemplate | None = None) -> DayData:
     now = now or datetime.now(TZ)
     lo = datetime.combine(day, time(0), TZ)
     hi = lo + timedelta(days=1)
@@ -194,9 +195,12 @@ def collect(session: Session, day: date, now: datetime | None = None) -> DayData
                                                       .where(Equipment.status == "down", Equipment.is_active)
                                                       .order_by(down_since.asc().nulls_last()))]
 
-    # the order template's fixed logos (MVP: one template; the first that has logos)
-    logos = next((t.schema["logos"] for t in session.scalars(select(OrderTemplate).order_by(OrderTemplate.name))
-                  if (t.schema or {}).get("logos")), {})
+    # the fixed logos of the chosen order template, else of the first active template that has logos
+    if template is None:
+        template = next((t for t in session.scalars(select(OrderTemplate).where(OrderTemplate.is_active)
+                                                    .order_by(OrderTemplate.name))
+                         if any(((t.schema or {}).get("logos") or {}).values())), None)
+    logos = ((template.schema or {}).get("logos") or {}) if template else {}
 
     return DayData(
         day=day,
@@ -402,6 +406,6 @@ class Deck:
 
 
 def build(session: Session, day: date, classification: str | None, generated_by: str,
-          now: datetime | None = None) -> bytes:
+          now: datetime | None = None, template: OrderTemplate | None = None) -> bytes:
     now = now or datetime.now(TZ)
-    return Deck(collect(session, day, now), classification, generated_by, now).render()
+    return Deck(collect(session, day, now, template), classification, generated_by, now).render()

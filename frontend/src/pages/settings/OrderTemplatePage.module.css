@@ -89,3 +89,58 @@
     position: static;
   }
 }
+
+/* template picker: one tile per template, the open one outlined */
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 180px;
+  padding: 10px 14px;
+  font: inherit;
+  text-align: start;
+  color: inherit;
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.pick:hover {
+  border-color: var(--mb-line-2);
+}
+.pick:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+.pick[data-active] {
+  border-color: var(--mantine-primary-color-filled);
+  box-shadow: inset 0 0 0 1px var(--mantine-primary-color-filled);
+}
+.pick[data-inactive] .pickName {
+  color: var(--mantine-color-dimmed);
+}
+.pickName {
+  font-weight: 600;
+}
+.pickMeta {
+  display: flex;
+  align-items: center;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+}
+.editorBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.usage {
+  flex: 1;
+  padding-bottom: 8px;
+}

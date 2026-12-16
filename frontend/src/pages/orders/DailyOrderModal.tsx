@@ -11,9 +11,10 @@ import { he } from "../../he";
 import { useOrderTemplates } from "./OrdersPage";
 
 /** Download the daily order (.pptx) for a day. The browser saves it under the server's file name. */
-async function download(day: string, classification: string | null) {
+async function download(day: string, classification: string | null, template: string | null) {
   const qs = new URLSearchParams({ day });
   if (classification) qs.set("classification", classification);
+  if (template) qs.set("template_id", template);
   const res = await fetch(`/api/daily-order?${qs}`, { credentials: "same-origin" });
   if (!res.ok) {
     let detail: unknown = res.statusText;
@@ -43,13 +44,16 @@ export function DailyOrderModal({ onClose }: { onClose: () => void }) {
   const tomorrow = addDays(today, 1);
   const [day, setDay] = useState(today);
   const { data: templates } = useOrderTemplates();
-  // the classification choices are the order template's banner field (סיווג)
-  const options = [...new Set((templates ?? []).flatMap((t) => t.fields.find((f) => f.banner)?.options ?? []))];
+  const active = (templates ?? []).filter((t) => t.is_active);
+  const [templateId, setTemplateId] = useState<string | null>(null);
+  // the logos and the classification choices (its banner field, סיווג) come from one template
+  const template = active.find((t) => t.id === templateId) ?? active[0];
+  const options = template?.fields.find((f) => f.banner)?.options ?? [];
   const [classification, setClassification] = useState<string | null>(null);
-  const missing = options.length > 0 && !classification;
+  const missing = options.length > 0 && !(classification && options.includes(classification));
 
   const go = useMutation({
-    mutationFn: () => download(day, classification),
+    mutationFn: () => download(day, classification, template?.id ?? null),
     onSuccess: () => {
       notifications.show({ color: "teal", message: he.dailyOrder.downloaded });
       onClose();
@@ -79,6 +83,19 @@ export function DailyOrderModal({ onClose }: { onClose: () => void }) {
             firstDayOfWeek={0}
           />
         </div>
+        {active.length > 1 && (
+          <Select
+            label={he.orders.template}
+            data={active.map((t) => ({ value: t.id, label: t.name }))}
+            value={template?.id ?? null}
+            onChange={(v) => {
+              setTemplateId(v);
+              setClassification(null);
+            }}
+            allowDeselect={false}
+            description={he.dailyOrder.template}
+          />
+        )}
         {options.length > 0 && (
           <Select
             label={he.orders.classification}

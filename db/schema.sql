@@ -287,7 +287,8 @@ CREATE TABLE incident_updates (
 CREATE TABLE order_templates (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name            TEXT NOT NULL UNIQUE,
-    schema          JSONB NOT NULL                 -- field definitions for the form
+    schema          JSONB NOT NULL,                -- field definitions for the form
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE  -- inactive: kept for its orders, not offered for new ones
 );
 -- schema = {"fields": [{key, label, type: text|date|select|textarea|section, required, options, banner}],
 --           "logos": {"right": url|null, "left": url|null}}

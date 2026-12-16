@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Accordion,
+  Badge,
   Button,
   Center,
   Group,
@@ -39,7 +40,12 @@ export function OrderEditPage() {
     enabled: !isNew,
   });
   const { data: templates } = useOrderTemplates();
-  const template = isNew ? templates?.[0] : templates?.find((t) => t.id === order?.template_id);
+  const [params] = useSearchParams();
+  const active = templates?.filter((t) => t.is_active);
+  // a new order: the template from ?template= (the list's picker), else the first active one
+  const template = isNew
+    ? active?.find((t) => t.id === params.get("template")) ?? active?.[0]
+    : templates?.find((t) => t.id === order?.template_id);
 
   if ((!isNew && isLoading) || !templates)
     return (
@@ -48,7 +54,7 @@ export function OrderEditPage() {
       </Center>
     );
   if (!template) return <Text c="dimmed">{he.orders.noTemplate}</Text>;
-  return <Editor key={order?.id ?? "new"} template={template} order={isNew ? null : order ?? null} />;
+  return <Editor key={order?.id ?? `new-${template.id}`} template={template} order={isNew ? null : order ?? null} />;
 }
 
 function Editor({ template, order }: { template: OrderTemplate; order: Order | null }) {
@@ -146,6 +152,9 @@ function Editor({ template, order }: { template: OrderTemplate; order: Order | n
         <Title order={2} fz={24}>
           {order ? he.orders.edit : he.orders.new}
         </Title>
+        <Badge variant="light" color="gray" size="lg" radius="sm">
+          {template.name}
+        </Badge>
         {order && (
           <Text size="sm" c="dimmed">
             {he.orders.meta(order.created_by_name ?? "—", fmtDateTime(order.updated_at))}

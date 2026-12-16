@@ -449,6 +449,7 @@ export interface OrderField {
 export interface OrderTemplate {
   id: string;
   name: string;
+  is_active: boolean;
   fields: OrderField[];
   logos: { right: string | null; left: string | null };
   orders_count: number;

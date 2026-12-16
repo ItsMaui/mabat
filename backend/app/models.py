@@ -339,6 +339,7 @@ class OrderTemplate(Base):
     id: Mapped[uuid.UUID] = _pk()
     name: Mapped[str] = mapped_column(Text, unique=True)
     schema: Mapped[dict] = mapped_column(JSONB)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
 
 
 class Order(Base):

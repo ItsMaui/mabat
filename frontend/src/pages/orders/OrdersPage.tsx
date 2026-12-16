@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ActionIcon, Badge, Button, Center, Loader, ScrollArea, Stack, TextInput, Title, Tooltip } from "@mantine/core";
+import { ActionIcon, Badge, Button, Center, Loader, Menu, ScrollArea, Stack, TextInput, Title, Tooltip } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
-import { IconPlus, IconPresentation, IconPrinter, IconSearch } from "@tabler/icons-react";
+import { IconChevronDown, IconPlus, IconPresentation, IconPrinter, IconSearch } from "@tabler/icons-react";
 import { api, type Order, type OrderTemplate } from "../../api";
 import { fmtDateTime, fmtDay } from "../../format";
 import { he } from "../../he";
@@ -48,11 +48,7 @@ export function OrdersPage() {
         >
           {he.dailyOrder.open}
         </Button>
-        {can.edit && (
-          <Button leftSection={<IconPlus size={18} />} component={Link} to="/orders/new">
-            {he.orders.new}
-          </Button>
-        )}
+        {can.edit && <NewOrderButton templates={(templates ?? []).filter((t) => t.is_active)} />}
       </div>
 
       {(orders?.length ?? 0) > 0 && (
@@ -130,5 +126,32 @@ export function OrdersPage() {
         )}
       </div>
     </Stack>
+  );
+}
+
+/** One active template: straight to the form; several: pick the template first. */
+function NewOrderButton({ templates }: { templates: OrderTemplate[] }) {
+  if (templates.length <= 1)
+    return (
+      <Button leftSection={<IconPlus size={18} />} component={Link} to="/orders/new">
+        {he.orders.new}
+      </Button>
+    );
+  return (
+    <Menu position="bottom-end" withinPortal>
+      <Menu.Target>
+        <Button leftSection={<IconPlus size={18} />} rightSection={<IconChevronDown size={16} />}>
+          {he.orders.new}
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Label>{he.orders.chooseTemplate}</Menu.Label>
+        {templates.map((t) => (
+          <Menu.Item key={t.id} component={Link} to={`/orders/new?template=${t.id}`}>
+            {t.name}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
   );
 }
