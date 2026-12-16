@@ -22,7 +22,12 @@ export function OrderDocument({
   const blocks = layout(template.fields);
   // the title follows the header details (a leading grid), else opens the document
   const titleAt = blocks[0]?.kind === "grid" ? 1 : 0;
-  const Banner = () => (bannerText ? <div className={classes.banner}>{bannerText}</div> : null);
+  const Banner = () =>
+    bannerText ? (
+      <div className={classes.bannerRow}>
+        <span className={classes.banner}>{bannerText}</span>
+      </div>
+    ) : null;
 
   return (
     <table className={classes.doc}>
@@ -64,7 +69,7 @@ function BlockView({ b, content }: { b: Block; content: Record<string, string> }
     return (
       <dl className={b.kind === "grid" ? classes.grid : classes.signature}>
         {filled.map((f) => (
-          <div key={f.key} className={classes.pair}>
+          <div key={f.key} className={classes.cell}>
             <dt>{f.label}</dt>
             <dd>{fieldValue(f, content[f.key])}</dd>
           </div>
@@ -76,10 +81,11 @@ function BlockView({ b, content }: { b: Block; content: Record<string, string> }
   if (b.kind === "section")
     return (
       <section className={classes.section}>
-        <h2>
-          <span className="tabular">{b.n}.</span> {b.field.label}
-        </h2>
-        <p className={v ? undefined : classes.blank}>{v || "—"}</p>
+        <span className={classes.num}>{b.n}.</span>
+        <div>
+          <h2>{b.field.label}</h2>
+          <p className={v ? undefined : classes.blank}>{v || "—"}</p>
+        </div>
       </section>
     );
   if (!v) return null;

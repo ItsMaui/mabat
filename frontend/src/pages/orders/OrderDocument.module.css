@@ -1,79 +1,83 @@
-/* An order on paper: black on white whatever the app's appearance, Assistant text, Rubik headings. */
+/* An order on paper: black on white whatever the app's appearance. Assistant text, Rubik headings. */
 .doc {
   width: 100%;
   border-collapse: collapse;
   color: #111;
-  font: 400 15.5px/1.65 Assistant, sans-serif;
+  font: 400 15.5px/1.7 Assistant, sans-serif;
 }
 .doc td {
   padding: 0;
-}
-.banner {
-  text-align: center;
-  font: 700 15px/1 Rubik, sans-serif;
-  letter-spacing: 0.02em;
-  padding: 6px 0;
-}
-thead .banner {
-  margin-block-end: 18px;
-}
-tfoot .banner {
-  margin-block-start: 18px;
 }
 .body {
   vertical-align: top;
 }
 
+/* classification: a framed label, centered, on every page */
+.bannerRow {
+  display: flex;
+  justify-content: center;
+}
+thead .bannerRow {
+  margin-block-end: 20px;
+}
+tfoot .bannerRow {
+  margin-block-start: 22px;
+}
+.banner {
+  padding: 3px 22px;
+  border: 1.5px solid #111;
+  font: 700 15px/1.3 Rubik, sans-serif;
+  letter-spacing: 0.04em;
+}
+
+/* header details: a ruled strip of cells, label above value */
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 32px;
-  margin: 0 0 8px;
-  padding-block-end: 14px;
-  border-block-end: 1.5px solid #111;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  margin: 0;
+  border-block: 1.5px solid #111;
 }
-.pair {
-  display: flex;
-  gap: 8px;
+.grid .cell {
+  padding: 8px 12px 9px;
   min-width: 0;
 }
-.pair dt {
-  flex: none;
-  color: #555;
+.grid .cell + .cell {
+  border-inline-start: 1px solid #bbb;
 }
-.pair dt::after {
-  content: ":";
+.grid dt {
+  font: 500 12px/1.2 Rubik, sans-serif;
+  color: #666;
+  margin-block-end: 3px;
 }
-.pair dd {
+.grid dd {
   margin: 0;
-  font-weight: 600;
+  font: 600 15.5px/1.35 Rubik, sans-serif;
   overflow-wrap: anywhere;
 }
 
 .title {
-  margin: 22px 0 18px;
+  margin: 30px 0 26px;
   text-align: center;
-  font: 700 22px/1.3 Rubik, sans-serif;
+  font: 700 24px/1.35 Rubik, sans-serif;
   text-decoration: underline;
-  text-underline-offset: 6px;
   text-decoration-thickness: 1.5px;
+  text-underline-offset: 7px;
 }
 
-.section,
-.block {
-  margin-block-end: 14px;
+/* numbered sections: the number in its own column, text aligned under the heading */
+.section {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  margin-block-end: 18px;
   break-inside: avoid-page;
 }
-.section h2,
-.block h3 {
-  margin: 0 0 2px;
-  font: 600 16.5px/1.4 Rubik, sans-serif;
-  break-after: avoid-page;
+.num {
+  font: 700 17px/1.5 Rubik, sans-serif;
 }
-.block h3 {
-  font-size: 15.5px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.section h2 {
+  margin: 0 0 3px;
+  font: 700 17px/1.5 Rubik, sans-serif;
+  break-after: avoid-page;
 }
 .section p,
 .block p {
@@ -81,28 +85,42 @@ tfoot .banner {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.section p {
-  padding-inline-start: 22px;
-}
 .blank {
-  color: #888;
+  color: #999;
 }
 
-/* signature: at the end, on the inline-end side (left in Hebrew) */
-.signature {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  margin: 34px 0 0;
+/* labelled long text (e.g. distribution) */
+.block {
+  margin-block: 26px 18px;
   break-inside: avoid-page;
 }
-.signature .pair dt {
+.block h3 {
+  display: inline-block;
+  margin: 0 0 4px;
+  font: 700 15.5px/1.4 Rubik, sans-serif;
+  border-block-end: 1.5px solid #111;
+}
+
+/* signature: on the inline-end side (left in Hebrew), name over role, under a signing line */
+.signature {
+  width: 230px;
+  margin: 48px 0 0;
+  margin-inline-start: auto;
+  padding-block-start: 8px;
+  border-block-start: 1px solid #111;
+  text-align: center;
+  break-inside: avoid-page;
+}
+.signature dt {
   display: none;
 }
-.signature .pair:first-child dd {
-  font: 600 16px/1.4 Rubik, sans-serif;
+.signature dd {
+  margin: 0;
 }
-.signature .pair + .pair dd {
-  font-weight: 400;
+.signature .cell:first-child dd {
+  font: 700 16px/1.45 Rubik, sans-serif;
+}
+.signature .cell + .cell dd {
+  font-size: 14.5px;
+  color: #333;
 }
