@@ -23,6 +23,7 @@ import { HistoryTab } from "../../components/entity/HistoryTab";
 import { describeError } from "../../errors";
 import { dayToDate, fmtDateTime, isoDay, localParts } from "../../format";
 import { he } from "../../he";
+import { useCan } from "../../auth";
 import classes from "./Orders.module.css";
 import { useOrderTemplates } from "./OrdersPage";
 import { isShort } from "./shared";
@@ -52,6 +53,7 @@ export function OrderEditPage() {
 
 function Editor({ template, order }: { template: OrderTemplate; order: Order | null }) {
   const navigate = useNavigate();
+  const can = useCan();
   const qc = useQueryClient();
   const [title, setTitle] = useState(order?.title ?? "");
   const [values, setValues] = useState<Values>(() => {
@@ -151,7 +153,7 @@ function Editor({ template, order }: { template: OrderTemplate; order: Order | n
         )}
       </div>
 
-      <div className={classes.sheet}>
+      <fieldset disabled={!can.edit} className={classes.sheet} style={{ margin: 0, minWidth: 0 }}>
         <TextInput
           label={he.orders.orderTitle}
           placeholder={he.orders.titlePlaceholder}
@@ -185,7 +187,7 @@ function Editor({ template, order }: { template: OrderTemplate; order: Order | n
             />
           ),
         )}
-      </div>
+      </fieldset>
 
       {order && (
         <Accordion variant="contained" radius="md" className={classes.history}>
@@ -200,9 +202,11 @@ function Editor({ template, order }: { template: OrderTemplate; order: Order | n
 
       <div className={classes.actions}>
         <Group gap="sm">
-          <Button type="submit" loading={save.isPending}>
-            {he.common.save}
-          </Button>
+          {can.edit && (
+            <Button type="submit" loading={save.isPending}>
+              {he.common.save}
+            </Button>
+          )}
           {order && (
             <Button
               component={Link}
@@ -215,7 +219,7 @@ function Editor({ template, order }: { template: OrderTemplate; order: Order | n
             </Button>
           )}
         </Group>
-        {order && (
+        {order && can.edit && (
           <Button variant="subtle" color="red" leftSection={<IconTrash size={16} />} onClick={remove}>
             {he.common.delete}
           </Button>

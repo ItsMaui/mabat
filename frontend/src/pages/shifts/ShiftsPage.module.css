@@ -328,3 +328,11 @@
   background: color-mix(in srgb, var(--mb-dusk) 12%, var(--mb-surface));
   border-bottom: 1px solid var(--mb-line);
 }
+
+/* the day's scheme for a viewer (no menu) */
+.schemeStatic {
+  flex: none;
+  font: 500 12px/1 Rubik, sans-serif;
+  color: var(--mb-muted);
+  padding: 3px 4px;
+}

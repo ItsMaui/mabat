@@ -17,6 +17,7 @@ class PersonBrief(BaseModel):
 class UserOut(BaseModel):
     id: uuid.UUID
     username: str
+    role: str
     is_admin: bool
     person: PersonBrief
 
@@ -35,7 +36,7 @@ def person_brief(p: Person) -> PersonBrief:
 
 
 def user_out(u: User) -> UserOut:
-    return UserOut(id=u.id, username=u.username, is_admin=u.is_admin, person=person_brief(u.person))
+    return UserOut(id=u.id, username=u.username, role=u.role, is_admin=u.is_admin, person=person_brief(u.person))
 
 
 def shift_out(s: Shift) -> ShiftOut:

@@ -48,6 +48,7 @@ import {
   localParts,
 } from "../../format";
 import { he } from "../../he";
+import { useCan } from "../../auth";
 import { toOptions, useList } from "../../hooks";
 import { AssignModal } from "./AssignModal";
 import { AutoPlanPanel, boardWithPlan, planIndex } from "./AutoPlan";
@@ -60,6 +61,7 @@ const hhmm = (t: string) => t.slice(0, 5);
 
 export function ShiftsPage() {
   const [weekStart, setWeekStartRaw] = useState<string | null>(null); // null = current week
+  const can = useCan(); // a viewer sees the board but changes nothing (spec 4.9)
   const [planOpen, setPlanOpen] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null); // a computed schedule shown on the board, not saved yet
   const setWeekStart = (w: string | null) => {
@@ -111,7 +113,7 @@ export function ShiftsPage() {
           </span>
         </Text>
         <div className={classes.controls}>
-          {!planOpen && board.shifts.length > 0 && (
+          {can.edit && !planOpen && board.shifts.length > 0 && (
             <Button
               variant="light"
               color="grape"
@@ -138,7 +140,7 @@ export function ShiftsPage() {
         </div>
       </div>
 
-      {board.missing_days.length > 0 && <GeneratePanel board={board} />}
+      {can.edit && board.missing_days.length > 0 && <GeneratePanel board={board} />}
 
       {planOpen && realBoard && (
         <AutoPlanPanel board={realBoard} plan={plan} onPlan={setPlan} onClose={() => setPlanOpen(false)} />
@@ -152,7 +154,8 @@ export function ShiftsPage() {
             board={board}
             today={today}
             preview={preview}
-            onCell={(shift, column) => !preview && setAssigning({ shift, column })}
+            editable={can.edit}
+            onCell={(shift, column) => can.edit && !preview && setAssigning({ shift, column })}
           />
         </ScrollArea>
       </div>
@@ -161,8 +164,8 @@ export function ShiftsPage() {
 
       <ConstraintsPanel
         board={board}
-        onAdd={() => setConstraintModal({ open: true, editing: null })}
-        onEdit={(c) => setConstraintModal({ open: true, editing: c })}
+        onAdd={can.edit ? () => setConstraintModal({ open: true, editing: null }) : undefined}
+        onEdit={(c) => can.edit && setConstraintModal({ open: true, editing: c })}
       />
 
       {assigning && (
@@ -389,10 +392,12 @@ function BoardTable({
   board,
   today,
   preview,
+  editable,
   onCell,
 }: {
   board: Board;
   today: string;
+  editable: boolean;
   preview?: Map<string, PlannedShift>; // a computed schedule: changed shifts and empty seats are marked
   onCell: (s: BoardShift, c: BoardColumn) => void;
 }) {
@@ -460,6 +465,8 @@ function BoardTable({
               const todayCls = day === today ? classes.todayCol : "";
               if (cell.kind === "skip") return null;
               if (cell.kind === "empty") return <td key={day} className={`${classes.empty} ${todayCls}`} />;
+              if (cell.kind === "add" && !editable)
+                return <td key={day} className={`${classes.empty} ${todayCls}`} />;
               if (cell.kind === "add")
                 return (
                   <td key={day} className={todayCls}>
@@ -564,21 +571,18 @@ function ConstraintsPanel({
   onEdit,
 }: {
   board: Board;
-  onAdd: () => void;
+  onAdd?: () => void; // absent: read only
   onEdit: (c: Constraint) => void;
 }) {
   return (
     <Paper withBorder p="md">
       <Group justify="space-between" mb="sm">
         <Title order={5}>{he.constraints.title}</Title>
-        <Button
-          size="xs"
-          variant="light"
-          leftSection={<IconPlus size={14} />}
-          onClick={onAdd}
-        >
-          {he.constraints.add}
-        </Button>
+        {onAdd && (
+          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={onAdd}>
+            {he.constraints.add}
+          </Button>
+        )}
       </Group>
       {board.constraints.length === 0 ? (
         <Text c="dimmed" size="sm">

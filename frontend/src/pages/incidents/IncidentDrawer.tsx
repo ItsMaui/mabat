@@ -9,6 +9,7 @@ import { HistoryTab } from "../../components/entity/HistoryTab";
 import { describeError } from "../../errors";
 import { fmtDateTime } from "../../format";
 import { he } from "../../he";
+import { useCan } from "../../auth";
 import works from "../works/Works.module.css";
 import classes from "./Incidents.module.css";
 import { IncidentBadge, OPEN_STATUSES, Subject, elapsed, shortWhen } from "./shared";
@@ -70,6 +71,7 @@ function useIncidentMutation<V>(id: string, fn: (v: V) => Promise<IncidentDetail
 }
 
 function Details({ incident: i, onEdit }: { incident: IncidentDetail; onEdit: () => void }) {
+  const can = useCan();
   const closed = i.status === "closed";
   const setStatus = useIncidentMutation(
     i.id,
@@ -100,43 +102,45 @@ function Details({ incident: i, onEdit }: { incident: IncidentDetail; onEdit: ()
 
   return (
     <Stack gap="md">
-      <Group gap="xs">
-        {closed ? (
-          <Button
-            leftSection={<IconRotate size={16} />}
-            loading={setStatus.isPending}
-            onClick={() => setStatus.mutate({ status: "open" })}
-          >
-            {he.incidents.actions.open}
-          </Button>
-        ) : (
-          <>
-            <Button color="teal" leftSection={<IconCheck size={16} />} onClick={close}>
-              {he.incidents.actions.closed}
+      {can.edit && (
+        <Group gap="xs">
+          {closed ? (
+            <Button
+              leftSection={<IconRotate size={16} />}
+              loading={setStatus.isPending}
+              onClick={() => setStatus.mutate({ status: "open" })}
+            >
+              {he.incidents.actions.open}
             </Button>
-            <Menu position="bottom-start">
-              <Menu.Target>
-                <Button variant="default" rightSection={<IconChevronDown size={14} />} loading={setStatus.isPending}>
-                  {he.incidents.filters.status}
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                {others.map((s) => (
-                  <Menu.Item key={s} onClick={() => setStatus.mutate({ status: s })}>
-                    {he.incidents.actions[s]}
-                  </Menu.Item>
-                ))}
-                {i.status !== "open" && (
-                  <Menu.Item onClick={() => setStatus.mutate({ status: "open" })}>{he.incidents.status.open}</Menu.Item>
-                )}
-              </Menu.Dropdown>
-            </Menu>
-            <Button variant="default" leftSection={<IconEdit size={16} />} onClick={onEdit}>
-              {he.common.edit}
-            </Button>
-          </>
-        )}
-      </Group>
+          ) : (
+            <>
+              <Button color="teal" leftSection={<IconCheck size={16} />} onClick={close}>
+                {he.incidents.actions.closed}
+              </Button>
+              <Menu position="bottom-start">
+                <Menu.Target>
+                  <Button variant="default" rightSection={<IconChevronDown size={14} />} loading={setStatus.isPending}>
+                    {he.incidents.filters.status}
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {others.map((s) => (
+                    <Menu.Item key={s} onClick={() => setStatus.mutate({ status: s })}>
+                      {he.incidents.actions[s]}
+                    </Menu.Item>
+                  ))}
+                  {i.status !== "open" && (
+                    <Menu.Item onClick={() => setStatus.mutate({ status: "open" })}>{he.incidents.status.open}</Menu.Item>
+                  )}
+                </Menu.Dropdown>
+              </Menu>
+              <Button variant="default" leftSection={<IconEdit size={16} />} onClick={onEdit}>
+                {he.common.edit}
+              </Button>
+            </>
+          )}
+        </Group>
+      )}
 
       <Tabs defaultValue="details">
         <Tabs.List mb="md">
@@ -193,7 +197,7 @@ function Details({ incident: i, onEdit }: { incident: IncidentDetail; onEdit: ()
                   {he.incidents.closedLocked}
                 </Alert>
               ) : (
-                <Composer incidentId={i.id} />
+                can.edit && <Composer incidentId={i.id} />
               )}
             </div>
           </Stack>

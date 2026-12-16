@@ -97,13 +97,17 @@ def seed(session: Session) -> None:
     admin_pid = ins(session, """INSERT INTO people (category, full_name, rank, phone, personal_number, service)
                                 VALUES ('other', 'מנהל מערכת', 'רס"ן', '050-0000000', '7000000', 'regular')""")
     pw = hash_password(DEV_PASSWORD)
-    session.execute(text("""INSERT INTO users (person_id, username, password_hash, is_admin)
-                            VALUES (:p, 'admin', :h, true)"""), {"p": admin_pid, "h": pw})
+    session.execute(text("""INSERT INTO users (person_id, username, password_hash, role)
+                            VALUES (:p, 'admin', :h, 'admin')"""), {"p": admin_pid, "h": pw})
+    # roles (spec 4.9): two shift leads approve, the other operators edit; one commander only views
     for pid, full in operators:
         first, last = full.split(" ", 1)
         username = LATIN[first]
-        session.execute(text("INSERT INTO users (person_id, username, password_hash) VALUES (:p, :u, :h)"),
-                        {"p": pid, "u": username, "h": pw})
+        role = "approver" if username in ("noa", "itay") else "editor"
+        session.execute(text("INSERT INTO users (person_id, username, password_hash, role) VALUES (:p, :u, :h, :r)"),
+                        {"p": pid, "u": username, "h": pw, "r": role})
+    session.execute(text("""INSERT INTO users (person_id, username, password_hash, role)
+                            VALUES (:p, 'viewer', :h, 'viewer')"""), {"p": others[0], "h": pw})
 
     # --- units, sites, equipment -----------------------------------------
     units = [ins(session, "INSERT INTO units (name) VALUES (:n)", n=n) for n in UNITS]
@@ -323,7 +327,7 @@ def main() -> None:
         seed(session)
         seed_handovers(session)
         seed_orders(session)
-    print(f"Seeded fake data. Login: admin / {DEV_PASSWORD}  (operators: noa, itay, maya, ... same password)")
+    print(f"Seeded fake data. Login: admin / {DEV_PASSWORD}  (operators: noa, itay = approvers; maya, ... = editors; viewer = read only; same password)")
 
 
 if __name__ == "__main__":

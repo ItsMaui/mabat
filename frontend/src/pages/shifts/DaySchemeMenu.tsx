@@ -18,6 +18,7 @@ import { OperatorAvatar } from "../../components/OperatorAvatar";
 import { describeError } from "../../errors";
 import { fmtDay, fmtDayWeekday, fmtTime, localParts } from "../../format";
 import { he } from "../../he";
+import { useCan } from "../../auth";
 import { useList } from "../../hooks";
 import classes from "./ShiftsPage.module.css";
 
@@ -31,6 +32,7 @@ const adjustedText = (a: Adjustment) =>
 
 export function DaySchemeMenu({ board, day }: { board: Board; day: string }) {
   const qc = useQueryClient();
+  const can = useCan();
   const { data: schemes } = useList<ShiftScheme>("/shift-schemes");
   const [pending, setPending] = useState<{ scheme: ShiftScheme; plan: DaySchemePlan } | null>(null);
   const [choices, setChoices] = useState<Record<string, Resolution>>({});
@@ -79,6 +81,9 @@ export function DaySchemeMenu({ board, day }: { board: Board; day: string }) {
 
   const plan = pending?.plan;
   const allChosen = !!plan && plan.conflicts.every((c) => choices[c.shift_id]);
+
+  // a viewer sees the day's scheme, without the menu that changes it (spec 4.9)
+  if (!can.edit) return <span className={classes.schemeStatic}>{current || he.shifts.noScheme}</span>;
 
   return (
     <>

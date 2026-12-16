@@ -6,6 +6,7 @@ import { BrandMark } from "./BrandMark";
 import { CurrentShift } from "./CurrentShift";
 import { LiveClock } from "./LiveClock";
 import { SettingsMenu } from "./SettingsMenu";
+import { ReadOnlyBadge } from "./ReadOnlyBadge";
 import { UserMenu } from "./UserMenu";
 import classes from "./TopBar.module.css";
 
@@ -40,6 +41,7 @@ export function TopBar() {
         <div className={classes.tools}>
           <AppearanceMenu />
           <SettingsMenu />
+          <ReadOnlyBadge />
         </div>
         <UserMenu />
       </div>

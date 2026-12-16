@@ -27,6 +27,8 @@ export const he = {
     switchUser: "החלף משתמש",
     logout: "התנתק",
     admin: "מנהל",
+    readOnly: "צפייה בלבד",
+    readOnlyHint: "ההרשאה שלך מאפשרת צפייה בלבד. לשינויים צריך הרשאת עריכה ממנהל המערכת",
     shift: "משמרת",
     appearance: "תצוגה",
     appearanceAuto: "אוטומטית: בהירה ביום, כהה בלילה",
@@ -129,6 +131,14 @@ export const he = {
     changePassword: "שינוי סיסמה",
     currentPassword: "סיסמה נוכחית",
     passwordChanged: "הסיסמה שונתה",
+    role: "הרשאה",
+    roles: { viewer: "צפייה", editor: "עריכה", approver: "אישור", admin: "מנהל" } as Record<string, string>,
+    roleHints: {
+      viewer: "רואה הכול, לא משנה דבר",
+      editor: "עבודות, תקלות, משמרות, חפיפה, פקודות ומתארים",
+      approver: "כמו עריכה, ובנוסף מאשר או דוחה עבודות",
+      admin: "הכול, כולל הגדרות ומשתמשים",
+    } as Record<string, string>,
   },
   shifts: {
     title: "לוח משמרות",
@@ -732,6 +742,9 @@ export const he = {
     entity_type: { incident: "תקלה", work: "עבודה", outage: "השבתה", equipment: "כלי" },
   } as Record<string, Record<string, string>>,
   errors: {
+    forbidden_editor: "להרשאה שלך יש צפייה בלבד",
+    forbidden_approver: "רק בעלי הרשאת אישור יכולים לאשר או לדחות עבודות",
+    forbidden_admin: "פעולה זו שמורה למנהל המערכת",
     unique: "ערך זה כבר קיים",
     invalid_reference: "הרשומה שנבחרה לא קיימת",
     inactive_reference: "הרשומה שנבחרה מושבתת",

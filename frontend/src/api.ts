@@ -54,6 +54,7 @@ export interface PersonBrief {
 export interface Me {
   id: string;
   username: string;
+  role: "viewer" | "editor" | "approver" | "admin";
   is_admin: boolean;
   person: PersonBrief;
 }
@@ -148,7 +149,7 @@ export interface UserAdmin extends Row {
   person_rank: string;
   person_category: string;
   username: string;
-  is_admin: boolean;
+  role: "viewer" | "editor" | "approver" | "admin";
   created_at: string;
 }
 export interface AuditEntry {

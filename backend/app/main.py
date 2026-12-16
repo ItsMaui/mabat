@@ -8,6 +8,7 @@ from app.api import audit, auth, dashboard, descriptors, handovers, incidents, d
 from app.config import settings
 from app.db import engine
 from app.lock import enforce_lock
+from app.permissions import enforce_role
 
 
 @asynccontextmanager
@@ -21,7 +22,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="MABAT API", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None,
               lifespan=lifespan)
 
-api = APIRouter(prefix="/api", dependencies=[Depends(enforce_lock)])
+api = APIRouter(prefix="/api", dependencies=[Depends(enforce_lock), Depends(enforce_role)])
 api.include_router(auth.router)
 api.include_router(shifts.router)
 api.include_router(schedule.router)

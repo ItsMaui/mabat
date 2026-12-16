@@ -9,6 +9,7 @@ import { OperatorAvatar } from "../../components/OperatorAvatar";
 import { describeError } from "../../errors";
 import { fmtDateTime, fmtDayShort, fmtTime, isoDay } from "../../format";
 import { he } from "../../he";
+import { useCan } from "../../auth";
 import classes from "./Handover.module.css";
 
 const GROUPS: HandoverItem["entity_type"][] = ["incident", "work", "outage", "equipment"];
@@ -79,6 +80,7 @@ export function HandoverPage() {
 
 function CurrentHandover({ handover: h }: { handover: Handover }) {
   const now = useNow();
+  const can = useCan(); // a viewer follows the handover but does not sign it (spec 4.9)
   const locked = h.locked || new Date(h.locks_at).getTime() <= now;
   const open = h.items.filter((i) => i.is_open);
   const done = open.filter((i) => i.acknowledged).length;
@@ -116,10 +118,10 @@ function CurrentHandover({ handover: h }: { handover: Handover }) {
 
       <div className={classes.body}>
         <div className={classes.checklist}>
-          <Report handover={h} />
+          <Report handover={h} readOnly={!can.edit} />
         </div>
         <aside className={classes.side}>
-          <Notes handover={h} />
+          <Notes handover={h} readOnly={!can.edit} />
           <div className={classes.signBox}>
             <Group justify="space-between" mb={6}>
               <Text fw={600} fz={14}>
@@ -136,7 +138,7 @@ function CurrentHandover({ handover: h }: { handover: Handover }) {
               mt="md"
               size="md"
               leftSection={<IconSignature size={19} />}
-              disabled={done < open.length}
+              disabled={!can.edit || done < open.length}
               loading={sign.isPending}
               onClick={confirmSign}
             >
@@ -210,7 +212,7 @@ function Timeline({ handover: h, now }: { handover: Handover; now: number }) {
   );
 }
 
-function Notes({ handover: h }: { handover: Handover }) {
+function Notes({ handover: h, readOnly }: { handover: Handover; readOnly?: boolean }) {
   const [value, setValue] = useState(h.outgoing_notes ?? "");
   useEffect(() => setValue(h.outgoing_notes ?? ""), [h.id, h.outgoing_notes]);
   const save = useHandoverAction(
@@ -228,10 +230,13 @@ function Notes({ handover: h }: { handover: Handover }) {
         maxRows={12}
         value={value}
         onChange={(e) => setValue(e.currentTarget.value)}
+        readOnly={readOnly}
       />
-      <Button variant="light" mt={8} size="xs" disabled={!dirty} loading={save.isPending} onClick={() => save.mutate(value)}>
-        {he.handover.notesSave}
-      </Button>
+      {!readOnly && (
+        <Button variant="light" mt={8} size="xs" disabled={!dirty} loading={save.isPending} onClick={() => save.mutate(value)}>
+          {he.handover.notesSave}
+        </Button>
+      )}
     </div>
   );
 }

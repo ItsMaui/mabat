@@ -18,6 +18,7 @@ CREATE TYPE work_status       AS ENUM ('draft', 'pending_approval', 'approved', 
 CREATE TYPE incident_status   AS ENUM ('open', 'in_progress', 'waiting_external', 'closed');
 CREATE TYPE handover_status   AS ENUM ('pending', 'completed', 'skipped');  -- skipped = shift ended w/o handover
 CREATE TYPE audit_action      AS ENUM ('insert', 'update', 'delete', 'system');
+CREATE TYPE user_role         AS ENUM ('viewer', 'editor', 'approver', 'admin');  -- צפייה / עריכה / אישור / מנהל
 
 -- ---------------------------------------------------------------------
 -- 1. PEOPLE (מתאר אנשים)
@@ -48,7 +49,7 @@ CREATE TABLE users (
     person_id       UUID NOT NULL UNIQUE REFERENCES people(id),
     username        TEXT NOT NULL UNIQUE,
     password_hash   TEXT NOT NULL,
-    is_admin        BOOLEAN NOT NULL DEFAULT FALSE,
+    role            user_role NOT NULL DEFAULT 'editor',  -- each role can do everything the previous one can
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );

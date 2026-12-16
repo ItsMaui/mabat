@@ -15,6 +15,7 @@ from app.errors import api_error
 from app.models import OutageType, Person, Site, Work, WorkApproval, WorkOutage, WorkSite
 from app.schemas import PersonBrief, person_brief
 from app.validation import ShortText, ensure_active
+from app.permissions import require_role
 from app.works import EDITABLE, TRANSITIONS, Required, derive_status, required_approvers, sync_approvals, work_required
 
 router = APIRouter(prefix="/works", tags=["works"])
@@ -274,7 +275,7 @@ def set_status(work_id: uuid.UUID, body: StatusIn, session: AuditedSession, _: C
     return work_out(session, work)
 
 
-@router.patch("/{work_id}/approvals/{approver_id}", response_model=WorkOut)
+@router.patch("/{work_id}/approvals/{approver_id}", response_model=WorkOut, dependencies=[require_role("approver")])
 def set_approval(work_id: uuid.UUID, approver_id: uuid.UUID, body: ApprovalIn, session: AuditedSession,
                  user: CurrentUser) -> WorkOut:
     work = get_or_404(session, Work, work_id)

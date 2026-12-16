@@ -8,6 +8,7 @@ import { api, type Person, type Site, type Work, type WorkStatus } from "../../a
 import { OperatorAvatar } from "../../components/OperatorAvatar";
 import { isoDay } from "../../format";
 import { he } from "../../he";
+import { useCan } from "../../auth";
 import { toOptions, useList } from "../../hooks";
 import { WorkDrawer } from "./WorkDrawer";
 import { WorkForm } from "./WorkForm";
@@ -24,6 +25,7 @@ import {
 import classes from "./Works.module.css";
 
 export function WorksPage() {
+  const can = useCan();
   const [range, setRange] = useState<DatesRangeValue>([null, null]);
   const [siteId, setSiteId] = useState<string | null>(null);
   const [executorId, setExecutorId] = useState<string | null>(null);
@@ -68,13 +70,15 @@ export function WorksPage() {
           {he.works.title}
         </Title>
         {list && <span className={classes.count}>{he.common.rows(list.length)}</span>}
-        <Button
-          className={classes.newBtn}
-          leftSection={<IconPlus size={18} />}
-          onClick={() => setForm({ open: true, editing: null })}
-        >
-          {he.works.new}
-        </Button>
+        {can.edit && (
+          <Button
+            className={classes.newBtn}
+            leftSection={<IconPlus size={18} />}
+            onClick={() => setForm({ open: true, editing: null })}
+          >
+            {he.works.new}
+          </Button>
+        )}
       </div>
 
       <div className={classes.filters}>

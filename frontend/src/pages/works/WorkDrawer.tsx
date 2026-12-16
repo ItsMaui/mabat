@@ -30,6 +30,7 @@ import { OperatorAvatar } from "../../components/OperatorAvatar";
 import { describeError } from "../../errors";
 import { fmtDateTime, fmtDayShort, fmtTime, localParts } from "../../format";
 import { he } from "../../he";
+import { useCan } from "../../auth";
 import { StatusBadge, crossesMidnight, dateRange, hhmm, reasonText } from "./shared";
 import classes from "./Works.module.css";
 
@@ -101,6 +102,7 @@ function useWorkMutation<V>(work: Work, fn: (v: V) => Promise<Work>, message: st
 }
 
 function WorkDetails({ work, onEdit }: { work: Work; onEdit: () => void }) {
+  const can = useCan();
   const setStatus = useWorkMutation(
     work,
     (s: WorkStatus) => post<Work>(`/works/${work.id}/status`, { status: s }),
@@ -116,8 +118,8 @@ function WorkDetails({ work, onEdit }: { work: Work; onEdit: () => void }) {
       onConfirm: () => setStatus.mutate(s),
     });
   };
-  const next = NEXT[work.status];
-  const canEdit = EDITABLE.includes(work.status);
+  const next = can.edit ? NEXT[work.status] : [];
+  const canEdit = can.edit && EDITABLE.includes(work.status);
 
   return (
     <Stack gap="md">
@@ -285,7 +287,8 @@ function outageRange(start: string, end: string) {
 }
 
 function ApprovalRow({ work, approval: a }: { work: Work; approval: WorkApproval }) {
-  const open = work.status === "pending_approval" || work.status === "approved";
+  // only an approver role sets approvals (spec 4.9); others see the status read-only
+  const open = useCan().approve && (work.status === "pending_approval" || work.status === "approved");
   const [note, setNote] = useState(a.note ?? "");
   useEffect(() => setNote(a.note ?? ""), [a.note]);
   const save = useWorkMutation(

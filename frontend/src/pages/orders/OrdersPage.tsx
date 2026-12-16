@@ -6,6 +6,7 @@ import { IconPlus, IconPresentation, IconPrinter, IconSearch } from "@tabler/ico
 import { api, type Order, type OrderTemplate } from "../../api";
 import { fmtDateTime, fmtDay } from "../../format";
 import { he } from "../../he";
+import { useCan } from "../../auth";
 import list from "../works/Works.module.css";
 import { DailyOrderModal } from "./DailyOrderModal";
 import { bannerOf, dateOf } from "./shared";
@@ -15,6 +16,7 @@ export function useOrderTemplates() {
 }
 
 export function OrdersPage() {
+  const can = useCan();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [daily, setDaily] = useState(false);
@@ -46,9 +48,11 @@ export function OrdersPage() {
         >
           {he.dailyOrder.open}
         </Button>
-        <Button leftSection={<IconPlus size={18} />} component={Link} to="/orders/new">
-          {he.orders.new}
-        </Button>
+        {can.edit && (
+          <Button leftSection={<IconPlus size={18} />} component={Link} to="/orders/new">
+            {he.orders.new}
+          </Button>
+        )}
       </div>
 
       {(orders?.length ?? 0) > 0 && (

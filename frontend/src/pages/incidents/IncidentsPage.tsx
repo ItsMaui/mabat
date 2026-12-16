@@ -7,6 +7,7 @@ import { IconPlus } from "@tabler/icons-react";
 import { api, type Equipment, type Incident, type Site } from "../../api";
 import { fmtDateTime, isoDay } from "../../format";
 import { he } from "../../he";
+import { useCan } from "../../auth";
 import { toOptions, useList } from "../../hooks";
 import list from "../works/Works.module.css";
 import { IncidentDrawer } from "./IncidentDrawer";
@@ -25,6 +26,7 @@ function useNow(intervalMs = 60_000) {
 }
 
 export function IncidentsPage() {
+  const can = useCan();
   const [range, setRange] = useState<DatesRangeValue>([null, null]);
   const [siteId, setSiteId] = useState<string | null>(null);
   const [equipmentId, setEquipmentId] = useState<string | null>(null);
@@ -60,13 +62,15 @@ export function IncidentsPage() {
           {he.incidents.title}
         </Title>
         {rows && <span className={list.count}>{he.common.rows(rows.length)}</span>}
-        <Button
-          className={list.newBtn}
-          leftSection={<IconPlus size={18} />}
-          onClick={() => setForm({ open: true, editing: null })}
-        >
-          {he.incidents.new}
-        </Button>
+        {can.edit && (
+          <Button
+            className={list.newBtn}
+            leftSection={<IconPlus size={18} />}
+            onClick={() => setForm({ open: true, editing: null })}
+          >
+            {he.incidents.new}
+          </Button>
+        )}
       </div>
 
       <div className={list.filters}>

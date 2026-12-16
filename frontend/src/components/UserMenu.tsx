@@ -40,7 +40,7 @@ export function UserMenu() {
               </Text>
               <Text size="xs" c="var(--mb-bar-muted)">
                 {me.person.rank}
-                {me.is_admin && ` · ${he.topbar.admin}`}
+                {` · ${he.users.roles[me.role]}`}
               </Text>
             </div>
           </Group>

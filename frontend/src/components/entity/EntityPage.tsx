@@ -24,6 +24,7 @@ import { IconPlus, IconSearch } from "@tabler/icons-react";
 import type { Row } from "../../api";
 import { describeError } from "../../errors";
 import { he } from "../../he";
+import { useCan } from "../../auth";
 import { useList, useSave } from "../../hooks";
 import { FormFields, validateFields, type FieldDef, type Values } from "./FormFields";
 import { HistoryTab } from "./HistoryTab";
@@ -61,6 +62,8 @@ export interface EntityConfig<T extends Row> {
 }
 
 export function EntityPage<T extends Row>({ config }: { config: EntityConfig<T> }) {
+  const can = useCan();
+  const writable = config.canWrite && can.edit; // a viewer reads only (spec 4.9)
   const { data: rows, isLoading } = useList<T>(config.path);
   const [search, setSearch] = useState("");
   const [filterValues, setFilterValues] = useState<Record<string, string | null>>({});
@@ -96,7 +99,7 @@ export function EntityPage<T extends Row>({ config }: { config: EntityConfig<T> 
         </Group>
         <Group gap="sm">
           {config.headerExtra}
-          {config.canWrite && (
+          {writable && (
             <Button leftSection={<IconPlus size={16} />} onClick={() => setDrawer({ open: true, id: null })}>
               {he.common.newItem(config.singular)}
             </Button>
@@ -217,6 +220,8 @@ function EntityEditor<T extends Row>({
   editing: T | null;
   onSaved: (row: T, created: boolean) => void;
 }) {
+  const can = useCan();
+  const writable = config.canWrite && can.edit;
   const fields = config.fields(editing);
   // Controlled mode: re-renders on change, so `visible` conditions update live.
   const form = useForm<Values>({ mode: "controlled", initialValues: config.initial(editing), validate: validateFields(fields) });
@@ -243,10 +248,10 @@ function EntityEditor<T extends Row>({
 
   const details = (
     <form onSubmit={submit}>
-      <fieldset disabled={!config.canWrite} style={{ border: 0, padding: 0, margin: 0 }}>
+      <fieldset disabled={!writable} style={{ border: 0, padding: 0, margin: 0 }}>
         <Stack>
           <FormFields fields={fields} form={form} />
-          {config.canWrite && (
+          {writable && (
             <Group justify="space-between" mt="sm">
               <Button type="submit" loading={save.isPending}>
                 {he.common.save}

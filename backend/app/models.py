@@ -15,6 +15,7 @@ class Base(DeclarativeBase):
 
 PersonCategory = ENUM("shift_operator", "other", name="person_category", create_type=False)
 ServiceType = ENUM("regular", "reserve", name="service_type", create_type=False)
+UserRole = ENUM("viewer", "editor", "approver", "admin", name="user_role", create_type=False)
 
 
 class Person(Base):
@@ -40,11 +41,15 @@ class User(Base):
     person_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("people.id"), unique=True)
     username: Mapped[str] = mapped_column(Text, unique=True)
     password_hash: Mapped[str] = mapped_column(Text)
-    is_admin: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    role: Mapped[str] = mapped_column(UserRole, server_default="editor")
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
     person: Mapped[Person] = relationship(lazy="joined")
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == "admin"
 
 
 class ShiftScheme(Base):

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import SessionLocal, get_session
+from app.errors import api_error
 from app.models import User
 from app.security import decode_token
 from app.shifts import audit_shift_for
@@ -25,7 +26,7 @@ CurrentUser = Annotated[User, Depends(current_user)]
 
 def require_admin(user: CurrentUser) -> User:
     if not user.is_admin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "admin only")
+        raise api_error(status.HTTP_403_FORBIDDEN, "forbidden_admin")
     return user
 
 

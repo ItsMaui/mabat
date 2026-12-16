@@ -48,7 +48,9 @@ def test_user_management_and_password(client):
 
     # admin cannot lock themself out
     me = client.get("/api/auth/me").json()
-    assert client.patch(f"/api/users/{me['id']}", json={"is_admin": False}).json()["detail"]["code"] == "self_lockout"
+    assert me["role"] == "admin" and me["is_admin"]
+    assert client.patch(f"/api/users/{me['id']}", json={"role": "editor"}).json()["detail"]["code"] == "self_lockout"
+    assert r.json()["role"] == "editor"  # default role of a new user
 
     # admin reset, then user changes own password
     client.patch(f"/api/users/{uid}", json={"password": "reset123"})

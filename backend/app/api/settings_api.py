@@ -12,6 +12,7 @@ from app.crud import get_or_404, register_crud
 from app.deps import AuditedSession, CurrentUser, DbSession, require_admin
 from app.errors import api_error
 from app.models import ApprovalRule, Approver, OutageType, Person, ShiftScheme, ShiftType, Site, User
+from app.permissions import Role
 from app.security import hash_password, verify_password
 from app.validation import Name, Password, Username, ensure_active, partial
 
@@ -129,13 +130,13 @@ class UserCreate(BaseModel):
     person_id: uuid.UUID
     username: Username
     password: Password
-    is_admin: bool = False
+    role: Role = "editor"
 
 
 class UserPatch(BaseModel):
     username: Username | None = None
     password: Password | None = None  # admin password reset
-    is_admin: bool | None = None
+    role: Role | None = None
     is_active: bool | None = None
 
 
@@ -146,14 +147,14 @@ class UserAdminOut(BaseModel):
     person_rank: str
     person_category: str
     username: str
-    is_admin: bool
+    role: str
     is_active: bool
     created_at: datetime
 
 
 def user_admin_out(u: User) -> UserAdminOut:
     return UserAdminOut(id=u.id, person_id=u.person_id, person_name=u.person.full_name, person_rank=u.person.rank,
-                        person_category=u.person.category, username=u.username, is_admin=u.is_admin,
+                        person_category=u.person.category, username=u.username, role=u.role,
                         is_active=u.is_active, created_at=u.created_at)
 
 
@@ -169,7 +170,7 @@ def list_users(session: DbSession):
 def create_user(body: UserCreate, session: AuditedSession):
     ensure_active(session, Person, body.person_id, "person_id")
     user = User(person_id=body.person_id, username=body.username, password_hash=hash_password(body.password),
-                is_admin=body.is_admin)
+                role=body.role)
     session.add(user)
     session.commit()
     session.refresh(user)
@@ -179,11 +180,11 @@ def create_user(body: UserCreate, session: AuditedSession):
 @router.patch("/users/{user_id}", response_model=UserAdminOut)
 def update_user(user_id: uuid.UUID, body: UserPatch, session: AuditedSession, me: CurrentUser):
     if not me.is_admin:
-        raise api_error(status.HTTP_403_FORBIDDEN, "admin_only")
+        raise api_error(status.HTTP_403_FORBIDDEN, "forbidden_admin")
     user = get_or_404(session, User, user_id)
     data = body.model_dump(exclude_unset=True, exclude_none=True)
-    if user.id == me.id and (data.get("is_admin") is False or data.get("is_active") is False):
-        raise api_error(status.HTTP_409_CONFLICT, "self_lockout", "is_admin" if "is_admin" in data else "is_active")
+    if user.id == me.id and (data.get("role", "admin") != "admin" or data.get("is_active") is False):
+        raise api_error(status.HTTP_409_CONFLICT, "self_lockout", "role" if "role" in data else "is_active")
     if "password" in data:
         user.password_hash = hash_password(data.pop("password"))
     for k, v in data.items():

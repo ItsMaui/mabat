@@ -19,6 +19,16 @@ export function useMe() {
   });
 }
 
+export type Role = "viewer" | "editor" | "approver" | "admin";
+const RANK: Record<Role, number> = { viewer: 0, editor: 1, approver: 2, admin: 3 };
+
+/** What the signed-in user's role allows (the API enforces the same; spec 4.9). */
+export function useCan() {
+  const { data: me } = useMe();
+  const rank = me ? RANK[me.role] : -1;
+  return { edit: rank >= RANK.editor, approve: rank >= RANK.approver, admin: rank >= RANK.admin, role: me?.role };
+}
+
 export function useLogin() {
   const qc = useQueryClient();
   return useMutation({

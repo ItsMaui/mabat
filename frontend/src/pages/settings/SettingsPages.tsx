@@ -14,6 +14,7 @@ import type {
 } from "../../api";
 import { useMe } from "../../auth";
 import { EntityPage, type EntityConfig } from "../../components/entity/EntityPage";
+import type { FieldDef } from "../../components/entity/FormFields";
 import { fmtDateTime } from "../../format";
 import { he } from "../../he";
 import { toOptions, useList } from "../../hooks";
@@ -179,6 +180,17 @@ export function ShiftSettingsPage() {
 }
 
 // --- users -------------------------------------------------------------------
+const ROLE_COLORS: Record<string, string> = { viewer: "gray", editor: "blue", approver: "teal", admin: "grape" };
+const ROLE_FIELD: FieldDef = {
+  key: "role",
+  kind: "select",
+  label: he.users.role,
+  required: true,
+  options: (["viewer", "editor", "approver", "admin"] as const).map((r) => ({
+    value: r,
+    label: `${he.users.roles[r]} – ${he.users.roleHints[r]}`,
+  })),
+};
 function useUsersConfig(): EntityConfig<UserAdmin> {
   const { data: people } = useList<Person>("/people");
   const withoutUser = toOptions(
@@ -196,13 +208,13 @@ function useUsersConfig(): EntityConfig<UserAdmin> {
       { key: "person_id", render: (u) => `${u.person_rank} ${u.person_name}` },
       { key: "category", render: (u) => he.enums.category[u.person_category] },
       {
-        key: "is_admin",
-        render: (u) =>
-          u.is_admin ? (
-            <Badge color="grape" variant="light">
-              {he.fields.is_admin}
-            </Badge>
-          ) : null,
+        key: "role",
+        label: he.users.role,
+        render: (u) => (
+          <Badge color={ROLE_COLORS[u.role]} variant="light">
+            {he.users.roles[u.role]}
+          </Badge>
+        ),
       },
       { key: "created_at", label: "נוצר", render: (u) => <span className="tabular">{fmtDateTime(u.created_at)}</span> },
     ],
@@ -212,17 +224,17 @@ function useUsersConfig(): EntityConfig<UserAdmin> {
         ? [
             { key: "username", kind: "text", required: true, ltr: true },
             { key: "password", kind: "password", label: he.users.newPassword },
-            { key: "is_admin", kind: "switch" },
+            ROLE_FIELD,
           ]
         : [
             { key: "person_id", kind: "select", required: true, options: withoutUser },
             { key: "username", kind: "text", required: true, ltr: true },
             { key: "password", kind: "password", required: true },
-            { key: "is_admin", kind: "switch" },
+            ROLE_FIELD,
           ],
-    initial: (u) => ({ person_id: null, username: u?.username ?? "", password: "", is_admin: u?.is_admin ?? false }),
+    initial: (u) => ({ person_id: null, username: u?.username ?? "", password: "", role: u?.role ?? "editor" }),
     toBody: (v, u) => {
-      const body: Record<string, unknown> = { username: v.username, is_admin: v.is_admin };
+      const body: Record<string, unknown> = { username: v.username, role: v.role };
       if (!u) body.person_id = v.person_id;
       if (v.password) body.password = v.password;
       return body;

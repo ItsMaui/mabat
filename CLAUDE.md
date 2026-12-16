@@ -39,7 +39,7 @@ This document is the single source of truth for building the system. Companion f
 - Python `datetime` subtraction in the same zone is wall-clock; convert to UTC for real durations (DST).
 - API errors: `{"detail": {"code", "field", "params"?}}` (`params` fill `{name}`-style placeholders); codes map to Hebrew in `he.ts → errors`. DB unique/FK/check violations are translated centrally (`app/errors.py`, constraint → field map).
 - Descriptor CRUD uses `app/crud.py: register_crud` (list/get/create/patch, no hard delete) on the backend and `components/entity/EntityPage` (list, search, filters, drawer with details + history tabs) on the frontend. New descriptor = one `register_crud` call + one `EntityConfig`.
-- Permissions (MVP): descriptors are editable by every user; settings (approval rules, shift types, users) are admin-only (`admin_write=True` / `require_admin`, `RequireAdmin` route guard).
+- Permissions: roles viewer < editor < approver < admin (section 4.9), enforced in the API (`app/permissions.py`); the UI hides what the role cannot do (`useCan()` in `auth.tsx`). Settings (approval rules, shift types, order templates, schedule rules, users) are admin-only (`admin_write=True` / `require_admin`, `RequireAdmin` route guard).
 - Uploaded files (operator photos, order logos; `app/files.py`) live in `DATA_DIR` (docker volume `appdata`), served by `/api/files/photos/<name>` to logged-in users only. Max 2MB, JPG/PNG/WEBP checked by magic bytes.
 
 ---
@@ -278,8 +278,21 @@ Aggregate all system data into a formatted `.pptx` from a fixed template (`pytho
 - RTL: python-pptx has no switch — paragraphs get `rtl="1"`, runs `lang="he-IL"` + a complex-script font, tables `rtl="1"`; numbers, times and ranges are wrapped in LRE…PDF so they read left to right.
 - The document's Hebrew text lives in `app/daily_order.py: T` (server-generated document; UI strings stay in `he.ts`).
 
-### 4.9 Roles & permissions — Phase 2
-View / edit / approve / admin. MVP: authenticated users can do everything; `is_admin` for settings.
+### 4.9 Roles & permissions — Phase 2 (implemented)
+View / edit / approve / admin. Each role can do everything the previous one can.
+
+| Role (`users.role`) | Can |
+|---|---|
+| `viewer` צפייה | read everything (incl. the daily order); change only their own password |
+| `editor` עריכה | works, incidents, shifts and constraints, handovers, orders, descriptors |
+| `approver` אישור | + set works' approval statuses |
+| `admin` מנהל | + settings and users |
+
+**Implementation notes**
+- `users.role` (enum `user_role`, default `editor`) replaced `is_admin` in migration 0007 (admins → `admin`, everyone else → `approver`, so nobody lost an ability). `User.is_admin` remains as a property; `/api/auth/me` returns `role` and `is_admin`.
+- API (`backend/app/permissions.py`): router dependency `enforce_role` on every `/api` route refuses a viewer's writes (403 `forbidden_editor`; `/api/auth/*` always allowed); `PATCH /works/{id}/approvals/{approver}` needs `approver` (403 `forbidden_approver`); settings need `admin` (403 `forbidden_admin`). An admin cannot demote or deactivate themself (409 `self_lockout`).
+- UI: `useCan()` → `{edit, approve, admin}`. A viewer gets no create / edit / status buttons, read-only forms (descriptors, orders), a read-only board (no assigning, generating, scheme menu or auto schedule), a read-only handover, and a "צפייה בלבד" badge in the top bar. Non-approvers see approvals without the controls. Admins pick the role in Settings → Users.
+- Seed: `admin` admin, `noa` / `itay` approvers, the other operators editors, `viewer` read only.
 
 ---
 
@@ -288,7 +301,7 @@ View / edit / approve / admin. MVP: authenticated users can do everything; `is_a
 See `db/schema.sql` for full DDL. Tables:
 
 ```
-people, users, units, sites, equipment_types, equipment,
+people, users (role), units, sites, equipment_types, equipment,
 approvers, outage_types, approval_rules,
 shift_schemes, shift_types, shifts, shift_assignments, shift_constraints, schedule_rules,
 works, work_sites, work_outages, work_approvals,
