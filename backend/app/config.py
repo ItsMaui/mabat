@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     cookie_name: str = "mabat_session"
     cookie_secure: bool = False  # set True when served over HTTPS
     timezone: str = "Asia/Jerusalem"
+    scheduler_enabled: bool = True  # handover job (drafts / skip); tests turn it off
     data_dir: str = "./data"  # uploaded files (photos); a docker volume in production
 
 

@@ -45,6 +45,7 @@ def db(conn):
 @pytest.fixture
 def client(conn, tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "data_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "scheduler_enabled", False)
 
     def session_override():
         # Read-only session (e.g. loading the current user). It opens its savepoint

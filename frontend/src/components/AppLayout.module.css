@@ -54,3 +54,24 @@
   max-width: 1760px;
   margin-inline: auto;
 }
+/* a handover is open (sun) or locking the system (pulsing) */
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mb-sun);
+}
+.dot[data-locked] {
+  box-shadow: 0 0 0 0 var(--mb-sun);
+  animation: lockPulse 1.6s ease-out infinite;
+}
+@keyframes lockPulse {
+  to {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot[data-locked] {
+    animation: none;
+  }
+}

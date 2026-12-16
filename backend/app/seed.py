@@ -13,11 +13,12 @@ import random
 import sys
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.config import TZ
 from app.db import SessionLocal
+from app.models import User
 from app.validation import OPERATOR_COLORS
 from app.security import hash_password
 from app.shifts import shift_bounds
@@ -229,6 +230,33 @@ def seed(session: Session) -> None:
                             {"i": iid, "b": body, "u": rng.choice(users), "t": now - timedelta(hours=n_ago)})
 
 
+def seed_handovers(session: Session) -> None:
+    """Finished handovers for the shifts that ended in the last day (the newest completed, one skipped),
+    so the handover history is not empty. The scheduler takes over from now on."""
+    from app.handovers import generate, skip
+    from app.models import Shift
+
+    now = datetime.now(TZ)
+    users = session.scalars(select(User).order_by(User.username)).all()
+    ended = session.scalars(select(Shift).where(Shift.ends_at <= now, Shift.ends_at > now - timedelta(hours=24))
+                            .order_by(Shift.ends_at.desc())).all()
+    notes = ["הספק עדכן שצוות יגיע בבוקר לאתר חרוב", "לבדוק שוב את המאוורר בממסר D-1016", None]
+    for n, shift in enumerate(ended):
+        h = generate(session, shift, shift.ends_at - timedelta(minutes=5))
+        if h is None:
+            continue
+        h.outgoing_notes = notes[n % len(notes)]
+        if n == 2:
+            skip(session, h)
+            continue
+        signer = rng.choice(users)
+        signed = min(now, shift.ends_at + timedelta(minutes=12))
+        for item in h.items:
+            item.acknowledged, item.acknowledged_by, item.acknowledged_at = True, signer.id, signed
+        h.status, h.completed_by, h.completed_at = "completed", signer.id, signed
+    session.flush()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--reset", action="store_true", help="truncate all tables first (DEV ONLY)")
@@ -243,6 +271,7 @@ def main() -> None:
                 return
             sys.exit("Database already has data. Use --reset to wipe it (dev only).")
         seed(session)
+        seed_handovers(session)
     print(f"Seeded fake data. Login: admin / {DEV_PASSWORD}  (operators: noa, itay, maya, ... same password)")
 
 

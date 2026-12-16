@@ -202,6 +202,22 @@ class ShiftConstraint(Base):
     person: Mapped[Person] = relationship(lazy="joined")
 
 
+class HandoverItem(Base):
+    __tablename__ = "handover_items"
+    id: Mapped[uuid.UUID] = _pk()
+    handover_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("handovers.id", ondelete="CASCADE"))
+    entity_type: Mapped[str] = mapped_column(Text)
+    entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    kind: Mapped[str] = mapped_column(Text)
+    summary: Mapped[str] = mapped_column(Text)
+    is_open: Mapped[bool] = mapped_column(Boolean)
+    acknowledged: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    acknowledged_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    acknowledger: Mapped[User | None] = relationship(lazy="joined")
+
+
 class Handover(Base):
     __tablename__ = "handovers"
     id: Mapped[uuid.UUID] = _pk()
@@ -209,6 +225,15 @@ class Handover(Base):
     incoming_shift_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shifts.id"))
     status: Mapped[str] = mapped_column(ENUM("pending", "completed", "skipped", name="handover_status",
                                              create_type=False), server_default="pending")
+    outgoing_notes: Mapped[str | None] = mapped_column(Text)
+    completed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    outgoing: Mapped[Shift] = relationship(foreign_keys=[outgoing_shift_id], lazy="joined")
+    incoming: Mapped[Shift] = relationship(foreign_keys=[incoming_shift_id], lazy="joined")
+    completer: Mapped[User | None] = relationship(lazy="joined")
+    items: Mapped[list[HandoverItem]] = relationship(lazy="selectin", cascade="all, delete-orphan")
 
 
 WorkStatus = ENUM("draft", "pending_approval", "approved", "in_progress", "done", "cancelled",

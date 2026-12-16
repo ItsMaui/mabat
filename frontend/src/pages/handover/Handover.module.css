@@ -1,0 +1,320 @@
+/* The current handover: a panel that turns to night while it locks the system. */
+.current {
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
+  border-radius: 14px;
+  box-shadow: var(--mb-shadow);
+  overflow: hidden;
+}
+.current[data-locked] {
+  border-color: var(--mb-warn-line);
+}
+.currentHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  background: var(--mb-surface-2);
+  border-block-end: 1px solid var(--mb-line);
+}
+.current[data-locked] .currentHead {
+  background: var(--mb-warn-bg);
+}
+.hint {
+  font-size: 14.5px;
+  color: var(--mb-ink-2);
+}
+.countdown {
+  margin-inline-start: auto;
+  font: 600 15px/1 Rubik, sans-serif;
+  color: var(--mb-ink);
+  white-space: nowrap;
+}
+.phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font: 600 13px/1 Rubik, sans-serif;
+  white-space: nowrap;
+  background: var(--mb-sunk);
+  color: var(--mb-ink-2);
+}
+.phase[data-phase="draft"] {
+  background: var(--mb-sun-soft);
+  color: var(--mb-sun-ink);
+  box-shadow: inset 0 0 0 1px var(--mb-warn-line);
+}
+.phase[data-phase="locked"] {
+  background: var(--mb-night);
+  color: #fff;
+}
+.phase[data-phase="completed"] {
+  background: color-mix(in srgb, var(--mantine-color-teal-6) 16%, transparent);
+  color: var(--mantine-color-teal-8);
+}
+[data-mantine-color-scheme="dark"] .phase[data-phase="completed"] {
+  color: var(--mantine-color-teal-3);
+}
+.phase[data-phase="skipped"] {
+  background: color-mix(in srgb, var(--mantine-color-red-6) 14%, transparent);
+  color: var(--mantine-color-red-7);
+}
+[data-mantine-color-scheme="dark"] .phase[data-phase="skipped"] {
+  color: var(--mantine-color-red-3);
+}
+
+/* outgoing → incoming */
+.pair {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px 6px;
+}
+.pairArrow {
+  color: var(--mb-sun);
+}
+.side1 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.sideLabel {
+  font: 500 12.5px/1.2 Rubik, sans-serif;
+  color: var(--mb-muted);
+}
+.sideName {
+  font: 700 20px/1.2 Rubik, sans-serif;
+}
+.sideMeta {
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--mb-muted);
+}
+.sideTime {
+  font: 500 14px/1.2 Rubik, sans-serif;
+  color: var(--mb-ink-2);
+}
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* draft → lock → release */
+.timeline {
+  padding: 14px 20px 26px;
+}
+.track {
+  position: relative;
+  display: flex;
+  height: 8px;
+  border-radius: 8px;
+  overflow: visible;
+}
+.trackDraft {
+  background: var(--mb-day);
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
+}
+.trackLock {
+  background: var(--mb-night);
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
+}
+.now {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: -8px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--mb-sun);
+  box-shadow: 0 0 0 3px var(--mb-surface), 0 0 0 6px color-mix(in srgb, var(--mb-sun) 35%, transparent);
+}
+.ticks {
+  position: relative;
+  height: 18px;
+  margin-top: 8px;
+  font: 500 12.5px/1 Rubik, sans-serif;
+  color: var(--mb-muted);
+}
+.ticks span {
+  position: absolute;
+  white-space: nowrap;
+}
+
+/* checklist + side panel */
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 20px;
+  padding: 6px 20px 20px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .body {
+    grid-template-columns: 1fr;
+  }
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 120px;
+}
+.notes,
+.signBox {
+  padding: 14px;
+  border: 1px solid var(--mb-line);
+  border-radius: 12px;
+  background: var(--mb-surface-2);
+}
+.group {
+  border: 1px solid var(--mb-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  font: 600 15px/1.2 Rubik, sans-serif;
+  background: var(--mb-surface-2);
+  border-block-end: 1px solid var(--mb-line);
+}
+.groupCount {
+  font: 500 12.5px/1 Rubik, sans-serif;
+  color: var(--mb-sun-ink);
+  background: var(--mb-sun-soft);
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+[data-mantine-color-scheme="dark"] .groupCount {
+  color: var(--mb-day);
+  background: color-mix(in srgb, var(--mb-sun) 16%, transparent);
+}
+.item {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-block-end: 1px solid var(--mb-line);
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+.item:last-child {
+  border-block-end: 0;
+}
+.item:hover {
+  background: var(--mb-surface-2);
+}
+.item[data-acked] .summary {
+  color: var(--mb-muted);
+}
+.kind {
+  font: 600 12px/1 Rubik, sans-serif;
+  padding: 5px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  background: var(--mb-sunk);
+  color: var(--mb-muted);
+}
+.kind[data-open] {
+  background: color-mix(in srgb, var(--mb-night) 12%, transparent);
+  color: var(--mb-night);
+}
+[data-mantine-color-scheme="dark"] .kind[data-open] {
+  background: color-mix(in srgb, #8f9bff 18%, transparent);
+  color: #c3c9ff;
+}
+.kind[data-kind="incident_opened"],
+.kind[data-kind="equipment_down"] {
+  background: color-mix(in srgb, var(--mantine-color-red-6) 14%, transparent);
+  color: var(--mantine-color-red-7);
+}
+[data-mantine-color-scheme="dark"] .kind[data-kind="incident_opened"],
+[data-mantine-color-scheme="dark"] .kind[data-kind="equipment_down"] {
+  color: var(--mantine-color-red-3);
+}
+.summary {
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.ackMeta {
+  font-size: 12.5px;
+  color: var(--mb-muted);
+  white-space: nowrap;
+}
+
+/* empty + history */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 20px;
+  background: var(--mb-surface);
+  border: 1px dashed var(--mb-line-2);
+  border-radius: 14px;
+  color: var(--mb-muted);
+}
+.empty svg {
+  color: var(--mantine-color-teal-6);
+}
+.recentItem {
+  background: var(--mb-surface);
+  border-color: var(--mb-line);
+}
+.recentHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.recentShifts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 15px/1.2 Rubik, sans-serif;
+}
+.inlineArrow {
+  color: var(--mb-sun);
+}
+.recentMeta {
+  font-size: 13.5px;
+  color: var(--mb-muted);
+}
+.recentNotes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.skipped {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--mantine-color-red-6) 10%, transparent);
+  color: var(--mantine-color-red-8);
+  font-size: 14px;
+}
+[data-mantine-color-scheme="dark"] .skipped {
+  color: var(--mantine-color-red-3);
+}

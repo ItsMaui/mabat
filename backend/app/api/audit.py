@@ -77,6 +77,7 @@ CHILDREN: dict[str, dict] = {
     "works": {"by_id": ["work_sites", "work_approvals"], "by_ref": {"work_outages": "work_id"}},
     "shifts": {"by_id": ["shift_assignments"], "by_ref": {}},
     "incidents": {"by_id": [], "by_ref": {"incident_updates": "incident_id"}},
+    "handovers": {"by_id": [], "by_ref": {"handover_items": "handover_id"}},
 }
 
 

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, patch, post, type Row } from "./api";
+import { api, patch, post, type LockStatus, type Row } from "./api";
 
 /** Full list of a descriptor table (lists are small; filtering is client-side). */
 export function useList<T>(path: string) {
@@ -22,5 +22,15 @@ export function useSave<T extends Row>(path: string) {
       qc.invalidateQueries({ queryKey: ["list"] });
       qc.invalidateQueries({ queryKey: ["history"] });
     },
+  });
+}
+
+/** Handover lock state; polled so every screen notices the lock within half a minute. */
+export function useLockStatus() {
+  return useQuery({
+    queryKey: ["handovers", "status"],
+    queryFn: () => api<LockStatus>("/handovers/status"),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 }

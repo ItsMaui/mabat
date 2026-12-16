@@ -1,10 +1,13 @@
 import { AppShell, UnstyledButton } from "@mantine/core";
 import { NavLink, Outlet } from "react-router-dom";
 import { NAV } from "../App";
+import { useLockStatus } from "../hooks";
+import { LockBanner } from "./LockBanner";
 import { TopBar } from "./TopBar";
 import classes from "./AppLayout.module.css";
 
 export function AppLayout() {
+  const { data: lock } = useLockStatus();
   return (
     <AppShell header={{ height: 104 }} padding={0}>
       <AppShell.Header className={classes.header} withBorder={false}>
@@ -22,12 +25,16 @@ export function AppLayout() {
             >
               <n.icon size={18} stroke={1.7} />
               {n.label}
+              {n.path === "/handover" && lock?.pending.length ? (
+                <span className={classes.dot} data-locked={lock.locked || undefined} />
+              ) : null}
             </UnstyledButton>
           ))}
         </nav>
       </AppShell.Header>
       <AppShell.Main className={classes.main}>
         <div className={classes.page}>
+          <LockBanner />
           <Outlet />
         </div>
       </AppShell.Main>

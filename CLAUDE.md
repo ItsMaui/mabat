@@ -220,6 +220,13 @@ Each item stores a frozen `summary` text + a link (`entity_type`, `entity_id`) t
 
 **History:** from any shift, view the handover reports of the last 2 shifts.
 
+**Implementation notes**
+- Engine `backend/app/handovers.py`, API `backend/app/api/handovers.py`, screen `/handover`. A background thread (`app/scheduler.py`, every 30 s, `pg_try_advisory_xact_lock` so several workers are safe; `SCHEDULER_ENABLED=false` turns it off) runs `tick`: generates the draft from `ends_at − 30 min` (late generation still happens inside the grace period), re-syncs its items on every tick until `ends_at` (acknowledgements of items that stay are kept), then the items are frozen; after `ends_at + 60 min` a pending handover becomes `skipped` with an `audit_log` row (`action 'system'`, message `Handover not performed`, `changes` = shift label + operators).
+- No handover when there is no incoming shift; the incoming shift is the one starting at `ends_at`, else the one active then (a shift is incoming for one handover only).
+- Items: incidents still open (opened before the shift end) or closed during the shift; works in progress / pending approval / approved and overlapping the incoming shift / set to `done` during the shift (from `audit_log`); outages of approved / in-progress works active at the shift end or starting during the incoming shift; equipment down now or back up during the shift. `handover_items.kind` (migration 0004) says why an item is listed; the UI labels it (`he.ts → handover.kinds`). `summary` is frozen data text (names, description).
+- Lock: router dependency `app/lock.py` on every `/api` route — writes (non-GET) answer 423 `system_locked` while the `system_lock` view has a row, except `/api/auth/*` (login, logout, password) and `/api/handovers*`. The UI polls `/handovers/status` every 30 s and shows a banner on every screen (and a dot on the nav item while a handover is open).
+- Signing (`POST /handovers/{id}/complete`) is allowed once every open item is acknowledged (409 `handover_open_items` otherwise), also before the shift end. Notes and acknowledgements can change only while `pending` (409 `handover_closed`).
+
 ### 4.6 Audit Log (יומן עדכונים) — MVP
 - DB trigger on every business table writes to `audit_log`: entity type, entity id, action, changed fields `{field: {old, new}}`, user, shift, timestamp.
 - Backend must set per transaction: `SET LOCAL app.user_id = ...; SET LOCAL app.shift_id = ...;`
@@ -278,7 +285,7 @@ Status: ✅ = done.
 4. ✅ **Top bar + shifts (manual)** — current shift resolution, weekly board, constraints.
 5. ✅ **Works + approval engine** — form, auto-derived approvers, approval statuses, status flow.
 6. ✅ **Incidents.**
-7. **Handover + lock** — generation job, checklist, middleware lock, skip job, last-2 history.
+7. ✅ **Handover + lock** — generation job, checklist, middleware lock, skip job, last-2 history.
 8. **Audit log UI** — entity history tabs + central screen.
 9. **Dashboard.**
 10. **Orders** — template, form, PDF export.

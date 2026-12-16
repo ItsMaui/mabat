@@ -321,3 +321,35 @@ export interface IncidentDetail extends Incident {
   updates: IncidentUpdate[];
   status_events: { old: IncidentStatus | null; new: IncidentStatus; author_name: string | null; at: string }[];
 }
+
+export type HandoverStatus = "pending" | "completed" | "skipped";
+export interface HandoverItem {
+  id: string;
+  entity_type: "incident" | "work" | "outage" | "equipment";
+  entity_id: string;
+  kind: string;
+  summary: string;
+  is_open: boolean;
+  acknowledged: boolean;
+  acknowledged_by_name: string | null;
+  acknowledged_at: string | null;
+}
+export interface Handover {
+  id: string;
+  status: HandoverStatus;
+  outgoing: Shift;
+  incoming: Shift;
+  outgoing_notes: string | null;
+  generated_at: string;
+  completed_at: string | null;
+  completed_by_name: string | null;
+  locks_at: string;
+  lock_ends_at: string;
+  locked: boolean;
+  items: HandoverItem[];
+}
+export interface LockStatus {
+  locked: boolean;
+  lock_ends_at: string | null;
+  pending: string[];
+}

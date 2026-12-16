@@ -1,13 +1,27 @@
-from fastapi import APIRouter, FastAPI
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, Depends, FastAPI
 from sqlalchemy import text
 
-from app import errors
-from app.api import audit, auth, descriptors, incidents, people, settings_api, shift_board, shifts, works
+from app import errors, scheduler
+from app.api import audit, auth, descriptors, handovers, incidents, people, settings_api, shift_board, shifts, works
+from app.config import settings
 from app.db import engine
+from app.lock import enforce_lock
 
-app = FastAPI(title="MABAT API", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
 
-api = APIRouter(prefix="/api")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    stop = scheduler.start() if settings.scheduler_enabled else None
+    yield
+    if stop:
+        stop.set()
+
+
+app = FastAPI(title="MABAT API", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None,
+              lifespan=lifespan)
+
+api = APIRouter(prefix="/api", dependencies=[Depends(enforce_lock)])
 api.include_router(auth.router)
 api.include_router(shifts.router)
 api.include_router(shift_board.router)
@@ -18,6 +32,7 @@ api.include_router(settings_api.router)
 api.include_router(works.router)
 api.include_router(incidents.router)
 api.include_router(audit.router)
+api.include_router(handovers.router)
 
 
 @api.get("/health", tags=["meta"])

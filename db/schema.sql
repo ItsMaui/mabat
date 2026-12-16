@@ -313,6 +313,7 @@ CREATE TABLE handover_items (
     handover_id     UUID NOT NULL REFERENCES handovers(id) ON DELETE CASCADE,
     entity_type     TEXT NOT NULL,                 -- 'incident' | 'work' | 'outage' | 'equipment'
     entity_id       UUID NOT NULL,
+    kind            TEXT NOT NULL,                 -- why it is in the report, e.g. incident_open, work_next (UI label)
     summary         TEXT NOT NULL,                 -- frozen text shown in report
     is_open         BOOLEAN NOT NULL,              -- open vs. happened-and-closed
     acknowledged    BOOLEAN NOT NULL DEFAULT FALSE,

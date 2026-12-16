@@ -5,8 +5,8 @@ import { api, type AuditEntry, type AuditHistory } from "../../api";
 import { fmtDateTime, fmtDay, fmtTime } from "../../format";
 import { he } from "../../he";
 
-// work_id / shift_id: a child row (site, approval...) shown inside its parent's history
-const HIDDEN = new Set(["id", "created_at", "updated_at", "password_hash", "work_id", "shift_id"]);
+// work_id / shift_id / incident_id: a child row (site, approval...) shown inside its parent's history
+const HIDDEN = new Set(["id", "created_at", "updated_at", "password_hash", "work_id", "shift_id", "incident_id"]);
 const ICONS = { insert: IconPlus, update: IconEdit, delete: IconTrash, system: IconServer };
 const COLORS = { insert: "teal", update: "night", delete: "red", system: "orange" };
 
