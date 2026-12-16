@@ -2,11 +2,12 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ActionIcon, Badge, Button, Center, Loader, ScrollArea, Stack, TextInput, Title, Tooltip } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
-import { IconPlus, IconPrinter, IconSearch } from "@tabler/icons-react";
+import { IconPlus, IconPresentation, IconPrinter, IconSearch } from "@tabler/icons-react";
 import { api, type Order, type OrderTemplate } from "../../api";
 import { fmtDateTime, fmtDay } from "../../format";
 import { he } from "../../he";
 import list from "../works/Works.module.css";
+import { DailyOrderModal } from "./DailyOrderModal";
 import { bannerOf, dateOf } from "./shared";
 
 export function useOrderTemplates() {
@@ -16,6 +17,7 @@ export function useOrderTemplates() {
 export function OrdersPage() {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
+  const [daily, setDaily] = useState(false);
   const { data: orders, isLoading } = useQuery({ queryKey: ["orders"], queryFn: () => api<Order[]>("/orders") });
   const { data: templates } = useOrderTemplates();
   const byId = new Map((templates ?? []).map((t) => [t.id, t]));
@@ -30,12 +32,21 @@ export function OrdersPage() {
 
   return (
     <Stack gap="md">
+      {daily && <DailyOrderModal onClose={() => setDaily(false)} />}
       <div className={list.head}>
         <Title order={2} fz={24}>
           {he.orders.title}
         </Title>
         {orders && <span className={list.count}>{he.common.rows(rows.length)}</span>}
-        <Button className={list.newBtn} leftSection={<IconPlus size={18} />} component={Link} to="/orders/new">
+        <Button
+          className={list.newBtn}
+          variant="default"
+          leftSection={<IconPresentation size={18} />}
+          onClick={() => setDaily(true)}
+        >
+          {he.dailyOrder.open}
+        </Button>
+        <Button leftSection={<IconPlus size={18} />} component={Link} to="/orders/new">
           {he.orders.new}
         </Button>
       </div>

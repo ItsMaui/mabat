@@ -269,8 +269,14 @@ Auto-refresh (polling every 30–60s is fine for MVP).
 - Contents: current and next shifts; open incidents (oldest first); works today / tomorrow (draft…in progress, by their date range); works pending approval (not yet ended); outages of approved / in-progress works active now, plus those starting in the next 24 h; active equipment that is `down`, with `down_since` from `audit_log` (last status change or creation); the pending handover (draft or locking) and the last finished one (completed / skipped).
 - Screen: a "watch band" in the shell's night color (current shift, time left and a progress track, operators with photos; next shift; handover state) above panels for incidents, works, outages, approvals and equipment. Every item links to its record (`?open=<id>`).
 
-### 4.8 Daily Order → PowerPoint — Phase 2
+### 4.8 Daily Order → PowerPoint — Phase 2 (implemented)
 Aggregate all system data into a formatted `.pptx` from a fixed template (`python-pptx`), RTL Hebrew.
+
+**Implementation notes**
+- `GET /api/daily-order?day=YYYY-MM-DD&classification=…` (any logged-in user) returns the deck, built on the fly from live data (`backend/app/daily_order.py`; nothing stored). Screen: "פקודת יום" on the orders list (day: today / tomorrow / any; classification from the order template's banner options, required when it has them).
+- Fixed design in code, 16:9, the app's night/sun palette, font Arial (present on every office machine): a title slide (the order template's two logos, the day, figures: operators on shift, works, outages, open incidents, equipment down) then one section each — the day's shifts (by `DayRules` day), works active that day (sites + climbing, daily hours, executor, status, approvals), outages overlapping the day, open incidents (age, status), equipment `down` (since, from `audit_log`). Long tables continue on more slides ("(המשך)"); an empty section says so. Classification at the top and bottom of every slide, page numbers in the footer.
+- RTL: python-pptx has no switch — paragraphs get `rtl="1"`, runs `lang="he-IL"` + a complex-script font, tables `rtl="1"`; numbers, times and ranges are wrapped in LRE…PDF so they read left to right.
+- The document's Hebrew text lives in `app/daily_order.py: T` (server-generated document; UI strings stay in `he.ts`).
 
 ### 4.9 Roles & permissions — Phase 2
 View / edit / approve / admin. MVP: authenticated users can do everything; `is_admin` for settings.
