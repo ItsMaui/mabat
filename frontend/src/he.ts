@@ -143,6 +143,7 @@ export const he = {
       incidents: "תקלות",
       orders: "פקודות",
       people: "אנשים",
+      contacts: "מוקדים ומספרים",
       sites: "אתרי קשר",
       equipment: "כלים",
       supernova: "חבילות סופרנובה",
@@ -331,6 +332,11 @@ export const he = {
     platform: "פלטפורמה",
     luxury: "אמצעי יוקרה",
     luxuryItem: "אמצעי יוקרה",
+    contacts: "מוקדים ומספרים",
+    contact: "מספר",
+  },
+  contacts: {
+    numberHint: "צריך לפחות טלפון או טלפון אדום",
   },
   luxury: {
     unit: "אחריות",
@@ -391,6 +397,7 @@ export const he = {
     gridKm: (n: number) => `רשת ${n} ק"מ`,
   },
   people: {
+    unit: "יחידה",
     photo: "תמונה",
     uploadPhoto: "העלאת תמונה",
     removePhoto: "הסרת תמונה",
@@ -899,6 +906,7 @@ export const he = {
       supernova_packages: "חבילות סופרנובה",
       luxury_items: "אמצעי יוקרה",
       log_entries: "יומן מבצעי",
+      contacts: "מוקדים ומספרים",
       system: "מערכת",
       map_settings: "הגדרות מפה",
     } as Record<string, string>,
@@ -940,6 +948,8 @@ export const he = {
   },
   // Field names (used by forms, tables and the history view)
   fields: {
+    position: "תפקיד",
+    notes: "הערות",
     occurred_at: "מועד",
     backup: "קובץ גיבוי",
     created_at: "נוצר",
@@ -1092,6 +1102,7 @@ export const he = {
     entity_type: { incident: "תקלה", work: "עבודה", outage: "השבתה", equipment: "כלי" },
   } as Record<string, Record<string, string>>,
   errors: {
+    contact_number_required: "צריך טלפון או טלפון אדום",
     forbidden_editor: "להרשאה שלך יש צפייה בלבד",
     forbidden_approver: "רק בעלי הרשאת אישור יכולים לאשר או לדחות עבודות",
     forbidden_admin: "פעולה זו שמורה למנהל המערכת",

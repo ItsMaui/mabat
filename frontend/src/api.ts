@@ -133,7 +133,38 @@ export interface Person extends Row {
   color: string | null;
   photo_url: string | null;
   username: string | null;
+  unit_id: string | null;
+  unit_name: string | null;
+  position: string | null;
   updated_at: string;
+}
+/** Phone book line that is not a person: a call center, duty desk or general line (spec 4.17). */
+export interface Contact extends Row {
+  name: string;
+  unit_id: string | null;
+  unit_name: string | null;
+  phone: string | null;
+  red_phone: string | null;
+  notes: string | null;
+  updated_at: string;
+}
+export interface PhonebookEntry {
+  kind: "person" | "contact";
+  id: string;
+  name: string;
+  rank: string | null;
+  position: string | null;
+  category: "shift_operator" | "other" | null;
+  service: "regular" | "reserve" | null;
+  unit_id: string | null;
+  unit_name: string | null;
+  phone: string | null;
+  red_phone: string | null;
+  notes: string | null;
+  photo_url: string | null;
+  color: string | null;
+  approver_units: string[];
+  on_shift: string[];
 }
 export interface Approver extends Row {
   unit_id: string;
@@ -550,7 +581,8 @@ export interface Report {
 }
 
 export type SearchKind =
-  | "works" | "incidents" | "orders" | "people" | "sites" | "equipment" | "supernova" | "luxury" | "units";
+  | "works" | "incidents" | "orders" | "people" | "contacts" | "sites" | "equipment" | "supernova" | "luxury"
+  | "units";
 export interface SearchHit {
   id: string;
   title: string;
@@ -596,4 +628,42 @@ export interface BackupsResponse {
   auto_at: string;
   keep_auto: number;
   revision: string | null;
+}
+
+// --- record timeline (spec 4.18) ---
+export type TimelineEventType =
+  | "created" | "incident_opened" | "incident_closed" | "work" | "outage" | "status_up" | "status_down" | "log";
+export interface TimelineEvent {
+  at: string;
+  end: string | null;
+  type: TimelineEventType;
+  title: string;
+  detail: string | null;
+  status: string | null;
+  ref_kind: "incidents" | "works" | "log" | null;
+  ref_id: string | null;
+  by: string | null;
+  important: boolean;
+}
+export interface Timeline {
+  kind: "sites" | "equipment";
+  id: string;
+  label: string;
+  since: string;
+  until: string;
+  stats: {
+    incidents: number;
+    open_incidents: number;
+    median_close_hours: number | null;
+    works: number;
+    outage_hours: number;
+    log_entries: number;
+    availability: number | null;
+    down_hours: number | null;
+    downs: number | null;
+  };
+  status: "up" | "down" | null;
+  status_since: string | null;
+  segments: { start: string; end: string; status: "up" | "down" }[];
+  events: TimelineEvent[];
 }

@@ -2,6 +2,7 @@ import { Anchor, Badge, Group, Text, Tooltip } from "@mantine/core";
 import { Link } from "react-router-dom";
 import type {
   Approver,
+  Contact,
   Equipment,
   EquipmentType,
   LuxuryItem,
@@ -27,6 +28,7 @@ const Ltr = ({ children }: { children: string | null }) => <span dir="ltr">{chil
 
 export function usePeopleConfig(canWrite: boolean): EntityConfig<Person> {
   const { data: people } = useList<Person>("/people");
+  const { data: units } = useList<Unit>("/units");
   return {
     path: "/people",
     auditType: "people",
@@ -44,6 +46,8 @@ export function usePeopleConfig(canWrite: boolean): EntityConfig<Person> {
         ),
       },
       { key: "rank" },
+      { key: "position", render: (p) => p.position ?? "—" },
+      { key: "unit_id", label: he.people.unit, render: (p) => p.unit_name ?? "—" },
       {
         key: "category",
         render: (p) => (
@@ -58,15 +62,19 @@ export function usePeopleConfig(canWrite: boolean): EntityConfig<Person> {
       { key: "red_phone", render: (p) => <Ltr>{p.red_phone}</Ltr> },
       { key: "username", label: he.people.user, render: (p) => <Ltr>{p.username}</Ltr> },
     ],
-    searchText: (p) => [p.full_name, p.rank, p.phone, p.personal_number, p.red_phone, p.username].join(" "),
+    searchText: (p) =>
+      [p.full_name, p.rank, p.position, p.unit_name, p.phone, p.personal_number, p.red_phone, p.username].join(" "),
     filters: [
+      { key: "unit", label: he.people.unit, options: toOptions(units, (u) => u.name), get: (p) => p.unit_id ?? "" },
       { key: "category", label: he.fields.category, options: enumOptions("category"), get: (p) => p.category },
       { key: "service", label: he.fields.service, options: enumOptions("service"), get: (p) => p.service },
     ],
-    fields: () => [
+    fields: (editing) => [
       { key: "category", kind: "segmented", options: enumOptions("category"), required: true },
       { key: "full_name", kind: "text", required: true },
       { key: "rank", kind: "text", required: true },
+      { key: "position", kind: "text" },
+      { key: "unit_id", label: he.people.unit, kind: "select", options: toOptions(units, (u) => u.name, editing?.unit_id) },
       { key: "phone", kind: "text", required: true, ltr: true },
       { key: "personal_number", kind: "text", required: true, ltr: true },
       { key: "service", kind: "segmented", options: enumOptions("service"), required: true },
@@ -84,6 +92,8 @@ export function usePeopleConfig(canWrite: boolean): EntityConfig<Person> {
       category: p?.category ?? "shift_operator",
       full_name: p?.full_name ?? "",
       rank: p?.rank ?? "",
+      position: p?.position ?? "",
+      unit_id: p?.unit_id ?? null,
       phone: p?.phone ?? "",
       personal_number: p?.personal_number ?? "",
       service: p?.service ?? "regular",
@@ -120,6 +130,40 @@ const nameOnly = <T extends Unit | EquipmentType | OutageType | Platform>(
   fields: () => [{ key: "name", kind: "text", required: true }],
   initial: (r) => ({ name: r?.name ?? "" }),
 });
+
+export function useContactsConfig(canWrite: boolean): EntityConfig<Contact> {
+  const { data: units } = useList<Unit>("/units");
+  return {
+    path: "/contacts",
+    auditType: "contacts",
+    title: he.descriptors.contacts,
+    singular: he.descriptors.contact,
+    canWrite,
+    columns: [
+      { key: "name" },
+      { key: "unit_id", label: he.people.unit, render: (c) => c.unit_name ?? "—" },
+      { key: "phone", render: (c) => <Ltr>{c.phone}</Ltr> },
+      { key: "red_phone", render: (c) => <Ltr>{c.red_phone}</Ltr> },
+      { key: "notes", render: (c) => c.notes ?? "—" },
+    ],
+    searchText: (c) => [c.name, c.unit_name, c.phone, c.red_phone, c.notes].join(" "),
+    filters: [{ key: "unit", label: he.people.unit, options: toOptions(units, (u) => u.name), get: (c) => c.unit_id ?? "" }],
+    fields: (c) => [
+      { key: "name", kind: "text", required: true },
+      { key: "unit_id", label: he.people.unit, kind: "select", options: toOptions(units, (u) => u.name, c?.unit_id) },
+      { key: "phone", kind: "text", ltr: true, description: he.contacts.numberHint },
+      { key: "red_phone", kind: "text", ltr: true },
+      { key: "notes", kind: "text" },
+    ],
+    initial: (c) => ({
+      name: c?.name ?? "",
+      unit_id: c?.unit_id ?? null,
+      phone: c?.phone ?? "",
+      red_phone: c?.red_phone ?? "",
+      notes: c?.notes ?? "",
+    }),
+  };
+}
 
 export const unitsConfig = (canWrite: boolean) =>
   nameOnly<Unit>("/units", "units", he.descriptors.units, he.descriptors.unit, canWrite, true);

@@ -6,6 +6,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   IconAlertTriangle,
   IconAntenna,
+  IconAddressBook,
   IconBuilding,
   IconBuildingBroadcastTower,
   IconDiamond,
@@ -24,6 +25,7 @@ const KINDS: Record<SearchKind, { icon: typeof IconSearch; href: (id: string) =>
   incidents: { icon: IconAlertTriangle, href: (id) => `/incidents?open=${id}` },
   orders: { icon: IconFileText, href: (id) => `/orders/${id}` },
   people: { icon: IconUser, href: (id) => `/descriptors/people?open=${id}` },
+  contacts: { icon: IconAddressBook, href: (id) => `/descriptors/contacts?open=${id}` },
   sites: { icon: IconBuildingBroadcastTower, href: (id) => `/descriptors/sites?open=${id}` },
   equipment: { icon: IconRouter, href: (id) => `/descriptors/equipment?open=${id}` },
   supernova: { icon: IconAntenna, href: (id) => `/descriptors/supernova?open=${id}` },

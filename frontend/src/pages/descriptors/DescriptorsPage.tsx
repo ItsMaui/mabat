@@ -8,6 +8,7 @@ import {
   platformsConfig,
   unitsConfig,
   useApproversConfig,
+  useContactsConfig,
   useEquipmentConfig,
   useLuxuryConfig,
   usePeopleConfig,
@@ -25,6 +26,7 @@ const KINDS = [
   { key: "supernova", label: he.descriptors.supernova },
   { key: "luxury", label: he.descriptors.luxury },
   { key: "approvers", label: he.descriptors.approvers },
+  { key: "contacts", label: he.descriptors.contacts },
   { key: "units", label: he.descriptors.units },
   { key: "equipment-types", label: he.descriptors.equipmentTypes },
   { key: "outage-types", label: he.descriptors.outageTypes },
@@ -35,6 +37,7 @@ const People = () => <EntityPage config={usePeopleConfig(CAN_WRITE)} />;
 const Sites = () => <EntityPage config={useSitesConfig(CAN_WRITE)} />;
 const Equipment = () => <EntityPage config={useEquipmentConfig(CAN_WRITE)} />;
 const Approvers = () => <EntityPage config={useApproversConfig(CAN_WRITE)} />;
+const Contacts = () => <EntityPage config={useContactsConfig(CAN_WRITE)} />;
 const Units = () => <EntityPage config={unitsConfig(CAN_WRITE)} />;
 const EquipmentTypes = () => <EntityPage config={equipmentTypesConfig(CAN_WRITE)} />;
 const OutageTypes = () => <EntityPage config={outageTypesConfig(CAN_WRITE)} />;
@@ -47,6 +50,7 @@ const PAGES: Record<string, () => JSX.Element> = {
   sites: Sites,
   equipment: Equipment,
   approvers: Approvers,
+  contacts: Contacts,
   units: Units,
   "equipment-types": EquipmentTypes,
   "outage-types": OutageTypes,
