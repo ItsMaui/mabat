@@ -234,6 +234,11 @@ Each item stores a frozen `summary` text + a link (`entity_type`, `entity_id`) t
 - Audit log is append-only. No update/delete endpoints.
 - `users.password_hash` is never copied into the log; a password change is recorded as `{"password_hash": {"old": "[REDACTED]", "new": "[REDACTED]"}}`.
 
+**Implementation notes**
+- Entity history: `GET /api/audit/{type}/{id}` (the drawer's history tab), including child rows (`CHILDREN` in `app/api/audit.py`).
+- Central log: `GET /api/audit` (screen `/audit`), newest first, paged by `before=<id>` (`next_before`). Filters: `date_from`/`date_to` (Israel days), `group` (repeatable; a record type with its child tables, e.g. `works` = works + sites + outages + approvals), `user` (user id, or `system` = no user), `shift_id`, `action` (repeatable). Each entry carries the record it belongs to (`record_type`/`record_id`, a child row → its parent) and the record's live label. `GET /api/audit/filters` lists the users and shifts that appear in the log for the picked dates.
+- The screen groups entries by day, expands the changed fields (field names via `he.ts → fields`, values via the shared `formatValue`), and links to the record: works, incidents, descriptors and settings pages open it from `?open=<id>`.
+
 ### 4.7 Dashboard — MVP
 Cards/widgets:
 - Open incidents (count + list)
@@ -286,7 +291,7 @@ Status: ✅ = done.
 5. ✅ **Works + approval engine** — form, auto-derived approvers, approval statuses, status flow.
 6. ✅ **Incidents.**
 7. ✅ **Handover + lock** — generation job, checklist, middleware lock, skip job, last-2 history.
-8. **Audit log UI** — entity history tabs + central screen.
+8. ✅ **Audit log UI** — entity history tabs + central screen.
 9. **Dashboard.**
 10. **Orders** — template, form, PDF export.
 

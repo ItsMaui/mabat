@@ -26,6 +26,8 @@ def conn():
         trans.rollback()
         c.close()
         pytest.skip("database not seeded (python -m app.seed)")
+    # a pending handover in the dev DB would lock writes (423); tests start unlocked (rolled back after)
+    c.execute(text("UPDATE handovers SET status = 'completed' WHERE status = 'pending'"))
     yield c
     trans.rollback()
     c.close()

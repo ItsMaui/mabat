@@ -6,12 +6,13 @@ import { fmtDateTime, fmtDay, fmtTime } from "../../format";
 import { he } from "../../he";
 
 // work_id / shift_id / incident_id: a child row (site, approval...) shown inside its parent's history
-const HIDDEN = new Set(["id", "created_at", "updated_at", "password_hash", "work_id", "shift_id", "incident_id"]);
-const ICONS = { insert: IconPlus, update: IconEdit, delete: IconTrash, system: IconServer };
-const COLORS = { insert: "teal", update: "night", delete: "red", system: "orange" };
+export const HIDDEN = new Set(["id", "created_at", "updated_at", "password_hash", "work_id", "shift_id", "incident_id"]);
+export const ICONS = { insert: IconPlus, update: IconEdit, delete: IconTrash, system: IconServer };
+export const COLORS = { insert: "teal", update: "night", delete: "red", system: "orange" };
 
-function formatValue(field: string, value: unknown, refs: Record<string, string>): string {
+export function formatValue(field: string, value: unknown, refs: Record<string, string>): string {
   if (value === null || value === undefined || value === "") return "—";
+  if (Array.isArray(value)) return value.map((v) => formatValue(field, v, refs)).join(", ");
   if (typeof value === "boolean") return value ? he.common.yes : he.common.no;
   if (typeof value === "string") {
     if (refs[value]) return refs[value];
@@ -25,7 +26,7 @@ function formatValue(field: string, value: unknown, refs: Record<string, string>
   return String(value);
 }
 
-function ChangeRows({ entry, refs }: { entry: AuditEntry; refs: Record<string, string> }) {
+export function ChangeRows({ entry, refs }: { entry: AuditEntry; refs: Record<string, string> }) {
   const changes = entry.changes ?? {};
   const rows = Object.entries(changes).filter(([k]) => !HIDDEN.has(k) || (k === "password_hash" && entry.action === "update"));
   if (!rows.length) return null;
@@ -107,7 +108,7 @@ export function HistoryTab({ entityType, entityId }: { entityType: string; entit
                 {e.shift_label &&
                   ` · ${he.history.inShift} ${e.shift_label}${e.shift_starts_at ? ` (${fmtTime(e.shift_starts_at)})` : ""}`}
               </Text>
-              {e.message && <Text size="sm">{e.message}</Text>}
+              {e.message && <Text size="sm">{he.history.messages[e.message] ?? e.message}</Text>}
               <ChangeRows entry={e} refs={data.refs} />
             </Stack>
           </Timeline.Item>

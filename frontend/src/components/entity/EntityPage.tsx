@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Badge,
   Button,
@@ -64,7 +65,12 @@ export function EntityPage<T extends Row>({ config }: { config: EntityConfig<T> 
   const [search, setSearch] = useState("");
   const [filterValues, setFilterValues] = useState<Record<string, string | null>>({});
   const [showInactive, setShowInactive] = useState(false);
-  const [drawer, setDrawer] = useState<{ open: boolean; id: string | null }>({ open: false, id: null });
+  // ?open=<id> (from the audit log) opens that record's drawer
+  const [searchParams] = useSearchParams();
+  const [drawer, setDrawer] = useState<{ open: boolean; id: string | null }>(() => {
+    const id = searchParams.get("open");
+    return { open: Boolean(id), id };
+  });
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -189,7 +195,7 @@ export function EntityPage<T extends Row>({ config }: { config: EntityConfig<T> 
           </Text>
         }
       >
-        {drawer.open && (
+        {drawer.open && (!drawer.id || editing) && (
           <EntityEditor
             key={drawer.id ?? "new"}
             config={config}

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Button, Center, Chip, Group, Loader, ScrollArea, Select, Stack, Text, Title } from "@mantine/core";
 import { DatePickerInput, type DatesRangeValue } from "@mantine/dates";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { IconPlus, IconStairsUp } from "@tabler/icons-react";
 import { api, type Person, type Site, type Work, type WorkStatus } from "../../api";
 import { OperatorAvatar } from "../../components/OperatorAvatar";
@@ -27,7 +28,8 @@ export function WorksPage() {
   const [siteId, setSiteId] = useState<string | null>(null);
   const [executorId, setExecutorId] = useState<string | null>(null);
   const [statuses, setStatuses] = useState<string[]>(ACTIVE_STATUSES);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(() => searchParams.get("open"));
   const [form, setForm] = useState<{ open: boolean; editing: Work | null }>({ open: false, editing: null });
 
   const params = new URLSearchParams();

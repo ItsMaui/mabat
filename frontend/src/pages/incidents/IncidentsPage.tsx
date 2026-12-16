@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, Center, Chip, Group, Loader, ScrollArea, Select, Stack, Text, Title } from "@mantine/core";
 import { DatePickerInput, type DatesRangeValue } from "@mantine/dates";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { IconPlus } from "@tabler/icons-react";
 import { api, type Equipment, type Incident, type Site } from "../../api";
 import { fmtDateTime, isoDay } from "../../format";
@@ -28,7 +29,8 @@ export function IncidentsPage() {
   const [siteId, setSiteId] = useState<string | null>(null);
   const [equipmentId, setEquipmentId] = useState<string | null>(null);
   const [statuses, setStatuses] = useState<string[]>(OPEN_STATUSES);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(() => searchParams.get("open"));
   const [form, setForm] = useState<{ open: boolean; editing: Incident | null }>({ open: false, editing: null });
   const now = useNow();
 

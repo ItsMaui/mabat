@@ -353,3 +353,19 @@ export interface LockStatus {
   lock_ends_at: string | null;
   pending: string[];
 }
+
+export interface LogEntry extends AuditEntry {
+  entity_id: string | null;
+  record_type: string;
+  record_id: string | null;
+  record_label: string | null;
+}
+export interface LogPage {
+  entries: LogEntry[];
+  refs: Record<string, string>;
+  next_before: number | null;
+}
+export interface LogFilters {
+  users: { id: string; name: string }[];
+  shifts: { id: string; label: string; starts_at: string }[];
+}
