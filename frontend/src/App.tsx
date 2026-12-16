@@ -1,6 +1,7 @@
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { RequireAuth } from "./auth";
 import { AppLayout } from "./components/AppLayout";
+import { MapPage } from "./pages/map/MapPage";
 import { LoginPage } from "./pages/LoginPage";
 import { IncidentsPage } from "./pages/incidents/IncidentsPage";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
@@ -25,6 +26,7 @@ import {
   IconHistory,
   IconLayoutDashboard,
   IconTool,
+  IconMap2,
 } from "@tabler/icons-react";
 
 export const NAV = [
@@ -35,6 +37,7 @@ export const NAV = [
   { path: "/shifts", icon: IconCalendarWeek, label: he.nav.shifts },
   { path: "/handover", icon: IconArrowsExchange, label: he.nav.handover },
   { path: "/descriptors", icon: IconDatabase, label: he.nav.descriptors },
+  { path: "/map", icon: IconMap2, label: he.nav.map },
   { path: "/audit", icon: IconHistory, label: he.nav.audit },
 ] as const;
 
@@ -63,6 +66,7 @@ export function App() {
         <Route path="/incidents" element={<IncidentsPage />} />
         <Route path="/handover" element={<HandoverPage />} />
         <Route path="/audit" element={<AuditPage />} />
+        <Route path="/map" element={<MapPage />} />
         <Route path="/" element={<DashboardPage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/orders/:id" element={<OrderEditPage />} />

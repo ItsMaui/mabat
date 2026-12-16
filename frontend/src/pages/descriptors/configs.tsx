@@ -5,12 +5,15 @@ import type {
   EquipmentType,
   OutageType,
   Person,
+  Platform,
   Site,
+  SupernovaPackage,
   Unit,
 } from "../../api";
 import type { EntityConfig } from "../../components/entity/EntityPage";
 import { OperatorAvatar } from "../../components/OperatorAvatar";
 import { leastUsedColor, OPERATOR_COLORS } from "../../colors";
+import { fmtDateTime } from "../../format";
 import { he } from "../../he";
 import { toOptions, useList, useSave } from "../../hooks";
 import { PhotoSection } from "./PhotoSection";
@@ -95,17 +98,19 @@ export function usePeopleConfig(canWrite: boolean): EntityConfig<Person> {
   };
 }
 
-const nameOnly = <T extends Unit | EquipmentType | OutageType>(
+const nameOnly = <T extends Unit | EquipmentType | OutageType | Platform>(
   path: string,
   auditType: string,
   title: string,
   singular: string,
   canWrite: boolean,
+  feminine = false,
 ): EntityConfig<T> => ({
   path,
   auditType,
   title,
   singular,
+  feminine,
   canWrite,
   columns: [{ key: "name" }],
   searchText: (r) => r.name,
@@ -114,7 +119,7 @@ const nameOnly = <T extends Unit | EquipmentType | OutageType>(
 });
 
 export const unitsConfig = (canWrite: boolean) =>
-  nameOnly<Unit>("/units", "units", he.descriptors.units, he.descriptors.unit, canWrite);
+  nameOnly<Unit>("/units", "units", he.descriptors.units, he.descriptors.unit, canWrite, true);
 export const equipmentTypesConfig = (canWrite: boolean) =>
   nameOnly<EquipmentType>(
     "/equipment-types",
@@ -125,6 +130,9 @@ export const equipmentTypesConfig = (canWrite: boolean) =>
   );
 export const outageTypesConfig = (canWrite: boolean) =>
   nameOnly<OutageType>("/outage-types", "outage_types", he.descriptors.outageTypes, he.descriptors.outageType, canWrite);
+
+export const platformsConfig = (canWrite: boolean) =>
+  nameOnly<Platform>("/platforms", "platforms", he.descriptors.platforms, he.descriptors.platform, canWrite, true);
 
 export function useSitesConfig(canWrite: boolean): EntityConfig<Site> {
   const { data: units } = useList<Unit>("/units");
@@ -140,7 +148,7 @@ export function useSitesConfig(canWrite: boolean): EntityConfig<Site> {
     fields: (s) => [
       { key: "name", kind: "text", required: true },
       { key: "unit_id", kind: "select", required: true, options: toOptions(units, (u) => u.name, s?.unit_id) },
-      { key: "grid_ref", kind: "text", required: true, ltr: true },
+      { key: "grid_ref", kind: "grid", required: true },
     ],
     initial: (s) => ({ name: s?.name ?? "", unit_id: s?.unit_id ?? null, grid_ref: s?.grid_ref ?? "" }),
   };
@@ -192,7 +200,7 @@ export function useEquipmentConfig(canWrite: boolean): EntityConfig<Equipment> {
       { key: "serial_number", kind: "text", required: true, ltr: true },
       { key: "status", kind: "segmented", options: enumOptions("status"), required: true },
       { key: "unit_id", kind: "select", required: true, options: toOptions(units, (u) => u.name, e?.unit_id) },
-      { key: "grid_ref", kind: "text", required: true, ltr: true },
+      { key: "grid_ref", kind: "grid", required: true },
     ],
     initial: (e) => ({
       type_id: e?.type_id ?? null,
@@ -231,5 +239,124 @@ export function useApproversConfig(canWrite: boolean): EntityConfig<Approver> {
       { key: "contact_id", kind: "select", required: true, options: contacts(a?.contact_id) },
     ],
     initial: (a) => ({ unit_id: a?.unit_id ?? null, contact_id: a?.contact_id ?? null }),
+  };
+}
+
+function PowerBadge({ pkg, canWrite }: { pkg: SupernovaPackage; canWrite: boolean }) {
+  const save = useSave<SupernovaPackage>("/supernova-packages");
+  const badge = (
+    <Badge
+      color={pkg.is_on ? "teal" : "gray"}
+      variant={pkg.is_on ? "filled" : "light"}
+      style={{ cursor: canWrite ? "pointer" : undefined }}
+      onClick={(e) => {
+        if (!canWrite || save.isPending) return;
+        e.stopPropagation();
+        save.mutate({ id: pkg.id, body: { is_on: !pkg.is_on } });
+      }}
+    >
+      {pkg.is_on ? he.supernova.on : he.supernova.off}
+    </Badge>
+  );
+  return canWrite ? <Tooltip label={he.supernova.togglePower}>{badge}</Tooltip> : badge;
+}
+
+/** חזל"ש with a mark when it is past or within the coming week. */
+function Chazlash({ at }: { at: string | null }) {
+  if (!at) return <>—</>;
+  const left = new Date(at).getTime() - Date.now();
+  const tone = left < 0 ? "red" : left < 7 * 864e5 ? "orange" : undefined;
+  const text = (
+    <Text size="sm" c={tone} fw={tone ? 600 : undefined} span dir="ltr">
+      {fmtDateTime(at)}
+    </Text>
+  );
+  return tone ? <Tooltip label={left < 0 ? he.supernova.chazlashPast : he.supernova.chazlashSoon}>{text}</Tooltip> : text;
+}
+
+export function useSupernovaConfig(canWrite: boolean): EntityConfig<SupernovaPackage> {
+  const { data: units } = useList<Unit>("/units");
+  const { data: platforms } = useList<Platform>("/platforms");
+  const onOff = [
+    { value: "on", label: he.supernova.on },
+    { value: "off", label: he.supernova.off },
+  ];
+  const permanence = [
+    { value: "permanent", label: he.supernova.permanent },
+    { value: "temporary", label: he.supernova.notPermanent },
+  ];
+  return {
+    path: "/supernova-packages",
+    auditType: "supernova_packages",
+    title: he.descriptors.supernova,
+    singular: he.descriptors.supernovaItem,
+    feminine: true,
+    canWrite,
+    columns: [
+      { key: "package_code", render: (p) => <Ltr>{p.package_code}</Ltr> },
+      { key: "serial_number", label: he.supernova.serial, render: (p) => <Ltr>{p.serial_number}</Ltr> },
+      { key: "platform_id", render: (p) => p.platform_name },
+      { key: "kit_number", render: (p) => <Ltr>{p.kit_number}</Ltr> },
+      {
+        key: "unit_id",
+        label: he.supernova.unit,
+        render: (p) => (p.sub_unit ? `${p.unit_name} · ${p.sub_unit}` : p.unit_name),
+      },
+      { key: "origin_unit_id", render: (p) => p.origin_unit_name ?? "—" },
+      { key: "chazlash_at", render: (p) => <Chazlash at={p.chazlash_at} /> },
+      {
+        key: "is_permanent",
+        label: he.supernova.permanence,
+        render: (p) => (
+          <Badge variant="light" color={p.is_permanent ? "night" : "gray"}>
+            {p.is_permanent ? he.supernova.permanent : he.supernova.notPermanent}
+          </Badge>
+        ),
+      },
+      { key: "is_on", label: he.supernova.power, render: (p) => <PowerBadge pkg={p} canWrite={canWrite} /> },
+      { key: "grid_ref", render: (p) => <Ltr>{p.grid_ref}</Ltr> },
+    ],
+    searchText: (p) =>
+      [p.package_code, p.serial_number, p.platform_name, p.kit_number, p.unit_name, p.sub_unit, p.origin_unit_name, p.grid_ref].join(" "),
+    filters: [
+      { key: "platform", label: he.fields.platform_id, options: toOptions(platforms, (t) => t.name), get: (p) => p.platform_id },
+      { key: "unit", label: he.supernova.unit, options: toOptions(units, (u) => u.name), get: (p) => p.unit_id },
+      { key: "power", label: he.supernova.power, options: onOff, get: (p) => (p.is_on ? "on" : "off") },
+      { key: "permanence", label: he.supernova.permanence, options: permanence, get: (p) => (p.is_permanent ? "permanent" : "temporary") },
+    ],
+    fields: (p) => [
+      { key: "package_code", kind: "text", required: true, ltr: true },
+      { key: "serial_number", label: he.supernova.serial, kind: "text", required: true, ltr: true },
+      { key: "platform_id", kind: "select", required: true, options: toOptions(platforms, (t) => t.name, p?.platform_id) },
+      { key: "kit_number", kind: "text", ltr: true },
+      { key: "unit_id", label: he.supernova.unit, kind: "select", required: true, options: toOptions(units, (u) => u.name, p?.unit_id) },
+      { key: "sub_unit", kind: "text" },
+      { key: "origin_unit_id", kind: "select", options: toOptions(units, (u) => u.name, p?.origin_unit_id) },
+      { key: "chazlash_at", kind: "datetime" },
+      { key: "permanence", label: he.supernova.permanence, kind: "segmented", options: permanence, required: true },
+      { key: "power", label: he.supernova.power, kind: "segmented", options: onOff, required: true },
+      { key: "grid_ref", kind: "grid", description: he.supernova.gridOptional },
+    ],
+    initial: (p) => ({
+      package_code: p?.package_code ?? "",
+      serial_number: p?.serial_number ?? "",
+      platform_id: p?.platform_id ?? null,
+      kit_number: p?.kit_number ?? "",
+      unit_id: p?.unit_id ?? null,
+      sub_unit: p?.sub_unit ?? "",
+      origin_unit_id: p?.origin_unit_id ?? null,
+      chazlash_at: p?.chazlash_at ?? null,
+      permanence: p?.is_permanent ? "permanent" : "temporary",
+      power: p?.is_on ? "on" : "off",
+      grid_ref: p?.grid_ref ?? "",
+    }),
+    toBody: ({ permanence: perm, power, ...v }) => ({
+      ...v,
+      kit_number: nullIfEmpty(v.kit_number),
+      sub_unit: nullIfEmpty(v.sub_unit),
+      grid_ref: nullIfEmpty(v.grid_ref),
+      is_permanent: perm === "permanent",
+      is_on: power === "on",
+    }),
   };
 }

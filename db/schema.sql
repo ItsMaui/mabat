@@ -71,7 +71,7 @@ CREATE TABLE sites (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name            TEXT NOT NULL UNIQUE,
     unit_id         UUID NOT NULL REFERENCES units(id),
-    grid_ref        TEXT NOT NULL,                 -- נ.צ (stored raw; parse later for maps)
+    grid_ref        TEXT NOT NULL,                 -- נ.צ, ITM "EEEEEE/NNNNNN" (app/validation.py)
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -97,6 +97,33 @@ CREATE TABLE equipment (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (type_id, serial_number)
+);
+
+-- ---------------------------------------------------------------------
+-- 4b. SUPERNOVA PACKAGES (חבילות סופרנובה) + platforms (פלטפורמות)
+-- ---------------------------------------------------------------------
+CREATE TABLE platforms (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name            TEXT NOT NULL UNIQUE,
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE supernova_packages (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    package_code    TEXT NOT NULL UNIQUE,          -- חבילה / ID
+    serial_number   TEXT NOT NULL,                 -- מספר סיריאלי
+    platform_id     UUID NOT NULL REFERENCES platforms(id),
+    kit_number      TEXT,                          -- מספר ערכה
+    unit_id         UUID NOT NULL REFERENCES units(id),   -- מסגרת נוכחית
+    sub_unit        TEXT,                          -- תת מסגרת
+    origin_unit_id  UUID REFERENCES units(id),     -- מסגרת מקורית
+    chazlash_at     TIMESTAMPTZ,                   -- חזל"ש
+    is_permanent    BOOLEAN NOT NULL DEFAULT FALSE, -- סטטוס: קבוע / לא קבוע
+    is_on           BOOLEAN NOT NULL DEFAULT FALSE, -- סטטוס: דלוק / כבוי
+    grid_ref        TEXT,                          -- נ.צ (optional)
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- ---------------------------------------------------------------------
@@ -193,6 +220,15 @@ CREATE TABLE schedule_rules (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 INSERT INTO schedule_rules DEFAULT VALUES;
+
+-- Map (spec 3.8): one row. tile_url = the IDF network's tile server ({z}/{x}/{y}); NULL = grid only.
+CREATE TABLE map_settings (
+    id              SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    tile_url        TEXT,
+    max_zoom        SMALLINT NOT NULL DEFAULT 18 CHECK (max_zoom BETWEEN 1 AND 22),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO map_settings DEFAULT VALUES;
 
 -- ---------------------------------------------------------------------
 -- 7. WORKS (עבודות ופעילויות)
@@ -457,14 +493,16 @@ BEGIN
         'works','work_sites','work_outages','work_approvals',
         'incidents','incident_updates',
         'order_templates','orders',
-        'handovers','handover_items','schedule_rules'
+        'handovers','handover_items','schedule_rules',
+        'platforms','supernova_packages','map_settings'
     ] LOOP
         EXECUTE format(
             'CREATE TRIGGER trg_audit_%1$s AFTER INSERT OR UPDATE OR DELETE ON %1$I
              FOR EACH ROW EXECUTE FUNCTION audit_trigger();', t);
     END LOOP;
 
-    FOREACH t IN ARRAY ARRAY['people','sites','equipment','works','orders','schedule_rules'] LOOP
+    FOREACH t IN ARRAY ARRAY['people','sites','equipment','works','orders','schedule_rules',
+                             'supernova_packages','map_settings'] LOOP
         EXECUTE format(
             'CREATE TRIGGER trg_touch_%1$s BEFORE UPDATE ON %1$I
              FOR EACH ROW EXECUTE FUNCTION touch_updated_at();', t);

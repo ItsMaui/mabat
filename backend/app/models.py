@@ -146,6 +146,36 @@ class Equipment(Base):
     unit: Mapped[Unit] = relationship(lazy="joined")
 
 
+class Platform(Base):
+    __tablename__ = "platforms"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+
+
+class SupernovaPackage(Base):
+    __tablename__ = "supernova_packages"
+    id: Mapped[uuid.UUID] = _pk()
+    package_code: Mapped[str] = mapped_column(Text)
+    serial_number: Mapped[str] = mapped_column(Text)
+    platform_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("platforms.id"))
+    kit_number: Mapped[str | None] = mapped_column(Text)
+    unit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("units.id"))
+    sub_unit: Mapped[str | None] = mapped_column(Text)
+    origin_unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id"))
+    chazlash_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_permanent: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    is_on: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    grid_ref: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    platform: Mapped[Platform] = relationship(lazy="joined")
+    unit: Mapped[Unit] = relationship(lazy="joined", foreign_keys=[unit_id])
+    origin_unit: Mapped[Unit | None] = relationship(lazy="joined", foreign_keys=[origin_unit_id])
+
+
 class Approver(Base):
     __tablename__ = "approvers"
     id: Mapped[uuid.UUID] = _pk()
@@ -364,4 +394,12 @@ class ScheduleRules(Base):
     max_shifts_per_week: Mapped[int] = mapped_column(SmallInteger)
     max_nights_per_week: Mapped[int] = mapped_column(SmallInteger)
     max_hours_per_week: Mapped[int] = mapped_column(SmallInteger)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class MapSettings(Base):
+    __tablename__ = "map_settings"
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, server_default="1")
+    tile_url: Mapped[str | None] = mapped_column(Text)
+    max_zoom: Mapped[int] = mapped_column(SmallInteger)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))

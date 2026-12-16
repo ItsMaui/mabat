@@ -20,6 +20,7 @@ AUDITED_TABLES = {
     "approval_rules", "shift_schemes", "shift_types", "shifts", "shift_assignments", "shift_constraints",
     "works", "work_sites", "work_outages", "work_approvals", "incidents", "incident_updates",
     "order_templates", "orders", "handovers", "handover_items", "schedule_rules",
+    "platforms", "supernova_packages", "map_settings",
 }
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
@@ -41,6 +42,7 @@ UNION ALL SELECT a.id::text, un.name || ' — ' || p.full_name
 UNION ALL SELECT e.id::text, t.name || ' ' || e.serial_number
           FROM equipment e JOIN equipment_types t ON t.id = e.type_id WHERE e.id = ANY(CAST(:ids AS uuid[]))
 UNION ALL SELECT id::text, name FROM order_templates WHERE id = ANY(CAST(:ids AS uuid[]))
+UNION ALL SELECT id::text, name FROM platforms WHERE id = ANY(CAST(:ids AS uuid[]))
 """
 
 
@@ -132,7 +134,9 @@ _SHIFT = ("sc.name || ' ' || st.name || ' ' || to_char(s.starts_at AT TIME ZONE 
 # Readable name of a record, per table (data only: names, purposes, descriptions).
 RECORD_LABEL_SQL: dict[str, str] = {
     **{t: f"SELECT id::text, name FROM {t} WHERE {_IDS}"
-       for t in ("units", "sites", "equipment_types", "outage_types", "shift_schemes", "order_templates")},
+       for t in ("units", "sites", "equipment_types", "outage_types", "shift_schemes", "order_templates",
+                 "platforms")},
+    "supernova_packages": f"SELECT id::text, package_code FROM supernova_packages WHERE {_IDS}",
     "people": f"SELECT id::text, full_name FROM people WHERE {_IDS}",
     "users": f"SELECT u.id::text, p.full_name || ' (' || u.username || ')' FROM users u "
              f"JOIN people p ON p.id = u.person_id WHERE u.{_IDS}",

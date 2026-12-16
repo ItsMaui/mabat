@@ -18,6 +18,8 @@ CONSTRAINT_FIELDS = {
     "shift_schemes_name_key": "name",
     "shift_types_scheme_id_name_key": "name",
     "order_templates_name_key": "name",
+    "platforms_name_key": "name",
+    "supernova_packages_package_code_key": "package_code",
 }
 
 

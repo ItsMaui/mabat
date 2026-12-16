@@ -13,7 +13,10 @@ export function describeError(err: unknown): FieldError {
     if (Array.isArray(d)) {
       // FastAPI/pydantic validation error
       const loc = d[0]?.loc ?? [];
-      return { field: loc.length > 1 ? String(loc[loc.length - 1]) : null, message: he.errors.validation };
+      // a custom validator raises ValueError("<code>"): pydantic reports "Value error, <code>"
+      const code = /^Value error, (\w+)$/.exec((d[0] as { msg?: string })?.msg ?? "")?.[1];
+      const message = (code && he.errors[code]) || he.errors.validation;
+      return { field: loc.length > 1 ? String(loc[loc.length - 1]) : null, message };
     }
     if (d && typeof d === "object" && "code" in d && d.code) {
       const params = (d as { params?: Record<string, string> }).params ?? {};

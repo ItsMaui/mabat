@@ -5,11 +5,13 @@ import { he } from "../../he";
 import {
   equipmentTypesConfig,
   outageTypesConfig,
+  platformsConfig,
   unitsConfig,
   useApproversConfig,
   useEquipmentConfig,
   usePeopleConfig,
   useSitesConfig,
+  useSupernovaConfig,
 } from "./configs";
 
 // MVP (spec 4.9): every authenticated user may edit descriptors.
@@ -19,10 +21,12 @@ const KINDS = [
   { key: "people", label: he.descriptors.people },
   { key: "sites", label: he.descriptors.sites },
   { key: "equipment", label: he.descriptors.equipment },
+  { key: "supernova", label: he.descriptors.supernova },
   { key: "approvers", label: he.descriptors.approvers },
   { key: "units", label: he.descriptors.units },
   { key: "equipment-types", label: he.descriptors.equipmentTypes },
   { key: "outage-types", label: he.descriptors.outageTypes },
+  { key: "platforms", label: he.descriptors.platforms },
 ] as const;
 
 const People = () => <EntityPage config={usePeopleConfig(CAN_WRITE)} />;
@@ -32,6 +36,8 @@ const Approvers = () => <EntityPage config={useApproversConfig(CAN_WRITE)} />;
 const Units = () => <EntityPage config={unitsConfig(CAN_WRITE)} />;
 const EquipmentTypes = () => <EntityPage config={equipmentTypesConfig(CAN_WRITE)} />;
 const OutageTypes = () => <EntityPage config={outageTypesConfig(CAN_WRITE)} />;
+const Supernova = () => <EntityPage config={useSupernovaConfig(CAN_WRITE)} />;
+const Platforms = () => <EntityPage config={platformsConfig(CAN_WRITE)} />;
 
 const PAGES: Record<string, () => JSX.Element> = {
   people: People,
@@ -41,6 +47,8 @@ const PAGES: Record<string, () => JSX.Element> = {
   units: Units,
   "equipment-types": EquipmentTypes,
   "outage-types": OutageTypes,
+  supernova: Supernova,
+  platforms: Platforms,
 };
 
 export function DescriptorsPage() {

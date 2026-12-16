@@ -86,7 +86,9 @@ An operator's color is chosen in the person form (default: the palette color use
 Lookup table shared by sites, equipment and approvers.
 
 ### 3.3 Communication sites (מתאר אתרי קשר)
-Name, responsible unit, grid reference (נ.צ, stored as text in MVP).
+Name, responsible unit, grid reference (נ.צ).
+
+**Grid reference (נ.צ):** Israeli Transverse Mercator (רשת ישראל החדשה, EPSG:2039), 6-digit easting / 6-digit northing in meters, stored as `"EEEEEE/NNNNNN"`. Input may separate them with `/`, `,` or spaces; the API normalizes and rejects anything else or a point outside a loose box around the region (`app/validation.py: GridRef`, 422 `invalid_grid_ref`; the form checks the same rule, `FormFields: parseGrid`). Applies to sites, equipment and supernova packages.
 
 ### 3.4 Equipment (מתאר כלים)
 Type (lookup), equipment number, grid reference, status (`up` / `down` — למעלה / למטה), responsible unit.
@@ -109,7 +111,26 @@ Each rule: `trigger` → value → approver to add.
 Managed in settings. No code changes needed when rules change.
 
 ### 3.8 Phase 2 descriptors
-חבילות סופרנובה, אמצעי יוקרה, map views for sites/equipment. Not in MVP.
+חבילות סופרנובה (implemented), אמצעי יוקרה (fields not defined yet), map view (implemented).
+
+**Supernova packages (חבילות סופרנובה)** — table `supernova_packages` (migration 0009), screen `/descriptors/supernova`, API `/api/supernova-packages` (`register_crud`):
+
+| Field | Column | |
+|---|---|---|
+| חבילה / ID | `package_code` | required, unique |
+| מספר סיריאלי | `serial_number` | required |
+| פלטפורמה | `platform_id` | required, lookup `platforms` (descriptor tab "פלטפורמות") |
+| מספר ערכה | `kit_number` | optional |
+| מסגרת נוכחית | `unit_id` | required, from units |
+| תת מסגרת | `sub_unit` | optional text |
+| מסגרת מקורית | `origin_unit_id` | optional, from units |
+| חזל"ש | `chazlash_at` | optional date + time (naive input = Israel time); the list marks a past one red, one within 7 days orange |
+| קבוע / לא קבוע | `is_permanent` | |
+| דלוק / כבוי | `is_on` | the list badge toggles it |
+| נ.צ | `grid_ref` | optional; with it the package shows on the map |
+
+**Map (`/map`, nav "מפה")** — Leaflet + proj4, bundled (no CDN). Sites (diamonds), equipment (circles, green up / red down) and supernova packages (squares, green on / gray off) at their נ.צ, converted ITM → WGS84 in the browser (`pages/map/itm.ts`). Layer toggles with counts, search (name / number / נ.צ), a click shows the record with a link to it (`?open=<id>`), the cursor's נ.צ, an ITM grid (1 / 5 / 10 / 20 km by zoom, labelled in km). Records without a valid נ.צ are counted, not shown.
+- Background: the IDF network's tile server, set by an admin on the map page (`map_settings`: `tile_url` with `{z}/{x}/{y}`, `max_zoom`; `GET/PUT /api/map-settings`, 422 `invalid_tile_url`). The browser loads tiles straight from that server. Without one, a bundled outline (Natural Earth coastline, Sea of Galilee, Dead Sea — public domain, `pages/map/region.json`, no borders) and the grid.
 
 ---
 
@@ -302,13 +323,13 @@ View / edit / approve / admin. Each role can do everything the previous one can.
 See `db/schema.sql` for full DDL. Tables:
 
 ```
-people, users (role), units, sites, equipment_types, equipment,
+people, users (role), units, sites, equipment_types, equipment, platforms, supernova_packages,
 approvers, outage_types, approval_rules,
 shift_schemes, shift_types, shifts, shift_assignments, shift_constraints, schedule_rules,
 works, work_sites, work_outages, work_approvals,
 incidents, incident_updates,
 order_templates, orders,
-handovers, handover_items,
+handovers, handover_items, map_settings,
 audit_log
 Views: work_required_approvers, system_lock
 Functions: audit_trigger(), touch_updated_at(), check_person_category()
@@ -350,5 +371,6 @@ The operations center uses מבט for a full week for works, incidents, shifts a
 - [x] **Shift types:** three schemes (section 4.4).
 - [x] **Handover grace period:** 60 min; draft 30 min before shift end.
 - [ ] **Order template:** exact fields. MVP ships a general template, editable in settings.
-- [ ] **Grid reference format** (needed for phase 2 maps).
+- [x] **Grid reference format:** ITM (רשת ישראל החדשה) 6+6 digits; map tiles from a tile server on the IDF network.
+- [ ] **אמצעי יוקרה:** fields to be defined.
 - [ ] **Deployment target** on the IDF network: OS, Docker availability, who approves (אבט"מ).

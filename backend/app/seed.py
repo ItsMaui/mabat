@@ -32,6 +32,7 @@ TABLES = [
     "handover_items", "handovers", "orders", "order_templates", "incident_updates", "incidents",
     "work_approvals", "work_outages", "work_sites", "works", "shift_constraints", "shift_assignments",
     "shifts", "shift_types", "shift_schemes", "approval_rules", "outage_types", "approvers",
+    "supernova_packages", "platforms",
     "equipment", "equipment_types", "sites", "units", "users", "people", "audit_log",
 ]
 
@@ -49,6 +50,7 @@ UNITS = ["יחידת דמה א'", "יחידת דמה ב'", "יחידת דמה ג
 SITES = ["אתר אלון", "אתר ברוש", "אתר גפן", "אתר דקל", "אתר הדס", "אתר ורד", "אתר זית", "אתר חרוב",
          "אתר תאנה", "אתר יסמין", "אתר כליל", "אתר לוטם", "אתר מורן", "אתר נרקיס", "אתר סחלב"]
 EQUIPMENT_TYPES = ["ממסר דמה", "מגבר דמה", "אנטנה דמה", "נתב דמה", "ספק כוח דמה"]
+PLATFORMS = ["פלטפורמת דמה א'", "פלטפורמת דמה ב'", "פלטפורמת דמה ג'"]
 OUTAGE_TYPES = ["השבתת חשמל", "השבתת תמסורת", "השבתת קו", "השבתת אנטנה", "השבתת מיזוג"]
 SCHEMES = {
     "8-8-8": [("בוקר", time(8), time(16)), ("צהריים", time(16), time(0)), ("לילה", time(0), time(8))],
@@ -59,7 +61,8 @@ ACTIVE_SCHEME = "8-8-8"  # the seeded weeks use this one; all schemes are availa
 
 
 def fake_grid_ref() -> str:
-    return f"{rng.randint(200000, 260000)}/{rng.randint(740000, 800000)}"  # fake, format TBD
+    # fake points in ITM (רשת ישראל החדשה), somewhere in the north
+    return f"{rng.randint(205000, 255000)}/{rng.randint(745000, 790000)}"
 
 
 def fake_phone() -> str:
@@ -119,6 +122,21 @@ def seed(session: Session) -> None:
                                 VALUES (:t, :s, :g, :st, :u)"""),
                         {"t": rng.choice(eq_types), "s": f"D-{1000 + i}", "g": fake_grid_ref(),
                          "st": "down" if i % 8 == 0 else "up", "u": rng.choice(units)})
+
+    # --- supernova packages (phase 2) ---------------------------------------
+    platforms = [ins(session, "INSERT INTO platforms (name) VALUES (:n)", n=n) for n in PLATFORMS]
+    for i in range(12):
+        unit = rng.choice(units)
+        session.execute(text("""INSERT INTO supernova_packages (package_code, serial_number, platform_id, kit_number,
+                                    unit_id, sub_unit, origin_unit_id, chazlash_at, is_permanent, is_on, grid_ref)
+                                VALUES (:c, :s, :p, :k, :u, :su, :o, :ch, :perm, :on, :g)"""),
+                        {"c": f"SN-{100 + i}", "s": f"X{rng.randint(100000, 999999)}", "p": rng.choice(platforms),
+                         "k": f"{rng.randint(1, 40)}" if i % 3 else None, "u": unit,
+                         "su": f"פלוגה {rng.choice('אבגד')}'" if i % 2 else None,
+                         "o": rng.choice(units) if i % 4 == 0 else unit,
+                         "ch": (datetime.now(TZ) + timedelta(days=rng.randint(1, 30), hours=rng.randint(0, 23))).replace(
+                             minute=0, second=0, microsecond=0) if i % 3 == 0 else None,
+                         "perm": i % 2 == 0, "on": i % 5 != 0, "g": fake_grid_ref() if i % 6 else None})
 
     # --- approvers + rules -----------------------------------------------
     approvers = [ins(session, "INSERT INTO approvers (unit_id, contact_id) VALUES (:u, :c)", u=u, c=c)

@@ -36,6 +36,20 @@ export const dayToDate = (s: string) => {
   return new Date(y, m - 1, d);
 };
 
+/** Picker Date (browser-local) showing the Israel wall-clock of a server instant or a naive "YYYY-MM-DDTHH:MM". */
+export function toPickerDateTime(v: string): Date {
+  const naive = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? v : (({ date, time }) => `${date}T${time}`)(localParts(v));
+  const [date, time] = naive.split("T");
+  const d = dayToDate(date);
+  const [h, m] = time.split(":").map(Number);
+  d.setHours(h, m, 0, 0);
+  return d;
+}
+
+/** Naive "YYYY-MM-DDTHH:MM" (Israel time for the server) from a picker Date. */
+export const fromPickerDateTime = (d: Date) =>
+  `${isoDay(d)}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
 export const addDays = (s: string, n: number) => {
   const d = dayToDate(s);
   d.setDate(d.getDate() + n); // calendar arithmetic, DST-safe

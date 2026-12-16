@@ -28,6 +28,9 @@ const LINKS: Record<string, { path: string; open?: boolean }> = {
   units: { path: "/descriptors/units", open: true },
   equipment_types: { path: "/descriptors/equipment-types", open: true },
   outage_types: { path: "/descriptors/outage-types", open: true },
+  platforms: { path: "/descriptors/platforms", open: true },
+  supernova_packages: { path: "/descriptors/supernova", open: true },
+  map_settings: { path: "/map" },
   approval_rules: { path: "/settings/approval-rules", open: true },
   users: { path: "/settings/users", open: true },
   shift_schemes: { path: "/settings/shift-types" },
@@ -41,6 +44,7 @@ const NAME_FIELDS = ["name", "full_name", "purpose", "description", "title", "us
 function recordName(e: LogEntry): string | null {
   if (e.record_label) return e.record_label;
   if (e.record_type === "schedule_rules") return he.schedule.rules; // a single row, no name
+  if (e.record_type === "map_settings") return he.map.settings;
   if (e.entity_type !== e.record_type) return null;
   for (const f of NAME_FIELDS) {
     const v = e.changes?.[f];

@@ -1,0 +1,155 @@
+/* isolate: Leaflet's panes (z-index 400–700) stay under Mantine modals and menus */
+.wrap {
+  position: relative;
+  isolation: isolate;
+  height: calc(100dvh - 214px);
+  min-height: 480px;
+  border: 1px solid var(--mb-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--mb-surface-2);
+}
+.map {
+  position: absolute;
+  inset: 0;
+  background: var(--mb-surface-2);
+  font-family: inherit;
+}
+/* panel on the reading side (right in RTL) */
+.panel {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  z-index: 500;
+  width: 290px;
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(21, 26, 51, 0.14);
+}
+.layer {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--mantine-font-size-sm);
+}
+.layerCount {
+  font-family: Rubik, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--mb-muted);
+  font-size: var(--mantine-font-size-xs);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-inline-start: 30px;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mb-muted);
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.note {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mb-muted);
+  line-height: 1.45;
+}
+.selected {
+  border-top: 1px solid var(--mb-line);
+  padding-top: 10px;
+}
+.selected dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  margin: 6px 0 8px;
+  font-size: var(--mantine-font-size-sm);
+}
+.selected dt {
+  color: var(--mb-muted);
+}
+.selected dd {
+  margin: 0;
+}
+/* cursor readout (bottom center) */
+.readout {
+  position: absolute;
+  inset-block-end: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 500;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 10px;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mb-ink-2);
+  background: color-mix(in srgb, var(--mb-surface) 88%, transparent);
+  border: 1px solid var(--mb-line);
+  border-radius: 8px;
+}
+.readout b {
+  font-family: Rubik, sans-serif;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+/* markers (Leaflet divIcons): the shape says what it is, the color its state */
+.mk {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--mb-surface);
+  box-shadow: 0 0 0 1px rgba(21, 26, 51, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.site {
+  background: var(--mb-night);
+  transform: rotate(45deg) scale(0.85);
+  border-radius: 2px;
+}
+[data-mantine-color-scheme="dark"] .site {
+  background: #8d97f0;
+}
+.equip {
+  border-radius: 50%;
+  background: var(--mantine-color-teal-6);
+}
+.equip[data-down] {
+  background: var(--mantine-color-red-6);
+}
+.pkg {
+  border-radius: 3px;
+  background: var(--mantine-color-teal-6);
+}
+.pkg[data-off] {
+  background: var(--mantine-color-gray-5);
+}
+.mkSel {
+  outline: 3px solid var(--mb-sun);
+  outline-offset: 2px;
+}
+.gridLabel {
+  font-family: Rubik, sans-serif;
+  font-size: 10px;
+  color: var(--mb-muted);
+  white-space: nowrap;
+  direction: ltr;
+}
+
+.wrap :global(.leaflet-control-scale) {
+  direction: ltr;
+}
+.wrap :global(.leaflet-container) {
+  font-family: inherit;
+}

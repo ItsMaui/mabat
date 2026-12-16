@@ -48,6 +48,7 @@ export interface EntityConfig<T extends Row> {
   auditType: string; // audit_log.entity_type (table name)
   title: string;
   singular: string;
+  feminine?: boolean; // Hebrew gender of `singular` ("יחידה חדשה")
   columns: Column<T>[];
   searchText: (row: T) => string;
   sort?: (a: T, b: T) => number; // default: server order
@@ -101,7 +102,7 @@ export function EntityPage<T extends Row>({ config }: { config: EntityConfig<T> 
           {config.headerExtra}
           {writable && (
             <Button leftSection={<IconPlus size={16} />} onClick={() => setDrawer({ open: true, id: null })}>
-              {he.common.newItem(config.singular)}
+              {he.common.newItem(config.singular, config.feminine)}
             </Button>
           )}
         </Group>
@@ -194,7 +195,7 @@ export function EntityPage<T extends Row>({ config }: { config: EntityConfig<T> 
         size="lg"
         title={
           <Text fw={700} size="lg">
-            {editing ? he.common.editItem(config.singular) : he.common.newItem(config.singular)}
+            {editing ? he.common.editItem(config.singular) : he.common.newItem(config.singular, config.feminine)}
           </Text>
         }
       >

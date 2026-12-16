@@ -1,4 +1,5 @@
-"""Descriptors (מתארים): units, sites, equipment types, equipment, approvers, outage types.
+"""Descriptors (מתארים): units, sites, equipment types, equipment, approvers, outage types,
+platforms and supernova packages (phase 2, spec 3.8).
 Editable by every authenticated user (MVP, spec 4.9). People live in people.py."""
 import uuid
 from datetime import datetime
@@ -10,8 +11,8 @@ from sqlalchemy.orm import Session
 
 from app.crud import register_crud
 from app.errors import api_error
-from app.models import Approver, Equipment, EquipmentType, OutageType, Person, Site, Unit
-from app.validation import GridRef, Name, ensure_active, partial
+from app.models import Approver, Equipment, EquipmentType, OutageType, Person, Platform, Site, SupernovaPackage, Unit
+from app.validation import GridRef, IsraelDateTime, Name, OptGridRef, OptText, ensure_active, partial
 
 router = APIRouter(tags=["descriptors"])
 
@@ -152,3 +153,60 @@ register_crud(router, path="/outage-types", model=OutageType, create=OutageTypeI
               update=partial(OutageTypeIn, "OutageTypePatch"),
               out=lambda t: OutageTypeOut(id=t.id, name=t.name, is_active=t.is_active),
               out_model=OutageTypeOut, order_by=OutageType.name)
+
+
+# --- platforms (פלטפורמות) ------------------------------------------------------
+class PlatformIn(BaseModel):
+    name: Name
+
+
+class PlatformOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    is_active: bool
+
+
+register_crud(router, path="/platforms", model=Platform, create=PlatformIn,
+              update=partial(PlatformIn, "PlatformPatch"),
+              out=lambda t: PlatformOut(id=t.id, name=t.name, is_active=t.is_active),
+              out_model=PlatformOut, order_by=Platform.name)
+
+
+# --- supernova packages (חבילות סופרנובה) ---------------------------------------
+class SupernovaIn(BaseModel):
+    package_code: Name                          # חבילה / ID (unique)
+    serial_number: Name
+    platform_id: uuid.UUID
+    kit_number: OptText = None                  # מספר ערכה
+    unit_id: uuid.UUID                          # מסגרת נוכחית
+    sub_unit: OptText = None                    # תת מסגרת
+    origin_unit_id: uuid.UUID | None = None     # מסגרת מקורית
+    chazlash_at: IsraelDateTime | None = None   # חזל"ש
+    is_permanent: bool = False                  # קבוע / לא קבוע
+    is_on: bool = False                         # דלוק / כבוי
+    grid_ref: OptGridRef = None
+
+
+class SupernovaOut(SupernovaIn):
+    id: uuid.UUID
+    platform_name: str
+    unit_name: str
+    origin_unit_name: str | None
+    is_active: bool
+    updated_at: datetime
+
+
+def _supernova_out(p: SupernovaPackage) -> SupernovaOut:
+    return SupernovaOut(
+        id=p.id, package_code=p.package_code, serial_number=p.serial_number, platform_id=p.platform_id,
+        platform_name=p.platform.name, kit_number=p.kit_number, unit_id=p.unit_id, unit_name=p.unit.name,
+        sub_unit=p.sub_unit, origin_unit_id=p.origin_unit_id,
+        origin_unit_name=p.origin_unit.name if p.origin_unit else None, chazlash_at=p.chazlash_at,
+        is_permanent=p.is_permanent, is_on=p.is_on, grid_ref=p.grid_ref, is_active=p.is_active,
+        updated_at=p.updated_at)
+
+
+register_crud(router, path="/supernova-packages", model=SupernovaPackage, create=SupernovaIn,
+              update=partial(SupernovaIn, "SupernovaPatch"), out=_supernova_out, out_model=SupernovaOut,
+              order_by=SupernovaPackage.package_code,
+              validate=_check_refs({"platform_id": Platform, "unit_id": Unit, "origin_unit_id": Unit}))

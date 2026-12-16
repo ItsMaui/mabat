@@ -98,6 +98,30 @@ export interface Equipment extends Row {
   unit_name: string;
   updated_at: string;
 }
+export interface Platform extends Row {
+  name: string;
+}
+export interface SupernovaPackage extends Row {
+  package_code: string;
+  serial_number: string;
+  platform_id: string;
+  platform_name: string;
+  kit_number: string | null;
+  unit_id: string;
+  unit_name: string;
+  sub_unit: string | null;
+  origin_unit_id: string | null;
+  origin_unit_name: string | null;
+  chazlash_at: string | null;
+  is_permanent: boolean;
+  is_on: boolean;
+  grid_ref: string | null;
+  updated_at: string;
+}
+export interface MapSettings {
+  tile_url: string | null;
+  max_zoom: number;
+}
 export interface Person extends Row {
   category: "shift_operator" | "other";
   full_name: string;

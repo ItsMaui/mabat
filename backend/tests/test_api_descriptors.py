@@ -19,10 +19,11 @@ def test_requires_login(client):
 def test_site_crud_and_history(client):
     login(client)
     unit = _first(client, "/api/units")
-    r = client.post("/api/sites", json={"name": "  אתר בדיקה ", "unit_id": unit["id"], "grid_ref": "123/456"})
+    r = client.post("/api/sites", json={"name": "  אתר בדיקה ", "unit_id": unit["id"], "grid_ref": "212345 765432"})
     assert r.status_code == 201, r.text
     site = r.json()
     assert site["name"] == "אתר בדיקה" and site["unit_name"] == unit["name"]
+    assert site["grid_ref"] == "212345/765432"  # normalized
 
     other_unit = [u for u in client.get("/api/units").json() if u["id"] != unit["id"]][0]
     r = client.patch(f"/api/sites/{site['id']}", json={"unit_id": other_unit["id"]})
@@ -43,7 +44,7 @@ def test_site_crud_and_history(client):
 def test_unique_name_conflict(client):
     login(client)
     site = _first(client, "/api/sites")
-    r = client.post("/api/sites", json={"name": site["name"], "unit_id": site["unit_id"], "grid_ref": "1"})
+    r = client.post("/api/sites", json={"name": site["name"], "unit_id": site["unit_id"], "grid_ref": "212345/765432"})
     assert r.status_code == 409 and r.json()["detail"] == {"code": "unique", "field": "name"}
 
 
@@ -51,7 +52,7 @@ def test_inactive_reference_rejected(client):
     login(client)
     unit = client.post("/api/units", json={"name": "יחידה זמנית"}).json()
     client.patch(f"/api/units/{unit['id']}", json={"is_active": False})
-    r = client.post("/api/sites", json={"name": "אתר חדש", "unit_id": unit["id"], "grid_ref": "1"})
+    r = client.post("/api/sites", json={"name": "אתר חדש", "unit_id": unit["id"], "grid_ref": "212345/765432"})
     assert r.status_code == 409 and r.json()["detail"]["code"] == "inactive_reference"
 
 
