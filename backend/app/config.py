@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     timezone: str = "Asia/Jerusalem"
     scheduler_enabled: bool = True  # handover job (drafts / skip); tests turn it off
     data_dir: str = "./data"  # uploaded files (photos); a docker volume in production
+    backup_dir: str | None = None  # default DATA_DIR/backups; better a separate disk or mount
+    backups_enabled: bool = True  # the daily automatic backup (part of the scheduler)
 
 
 settings = Settings()

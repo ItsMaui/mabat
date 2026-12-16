@@ -11,6 +11,7 @@ const ITEMS = [
   { key: "shift-types", label: he.settings.shiftTypes },
   { key: "order-templates", label: he.settings.orderTemplates },
   { key: "users", label: he.settings.users },
+  { key: "backups", label: he.settings.backups },
 ];
 
 export function SettingsMenu() {

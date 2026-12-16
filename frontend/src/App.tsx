@@ -5,6 +5,7 @@ import { MapPage } from "./pages/map/MapPage";
 import { ReportsPage } from "./pages/reports/ReportsPage";
 import { WallPage } from "./pages/wall/WallPage";
 import { LogPage } from "./pages/log/LogPage";
+import { BackupsPage } from "./pages/settings/BackupsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { IncidentsPage } from "./pages/incidents/IncidentsPage";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
@@ -92,6 +93,7 @@ export function App() {
           <Route path="approval-rules" element={<ApprovalRulesPage />} />
           <Route path="shift-types" element={<ShiftSettingsPage />} />
           <Route path="users" element={<UsersPage />} />
+          <Route path="backups" element={<BackupsPage />} />
           <Route path="order-templates" element={<OrderTemplatePage />} />
         </Route>
         <Route path="/dashboard" element={<Navigate to="/" replace />} />

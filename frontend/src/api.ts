@@ -579,3 +579,21 @@ export interface OpsLogEntry {
   created_at: string;
   edited: boolean;
 }
+
+export interface Backup {
+  name: string;
+  kind: "auto" | "manual" | "upload" | "before-restore";
+  created_at: string;
+  size: number;
+  revision: string | null;
+  rows: number;
+  files: number;
+}
+export interface BackupsResponse {
+  backups: Backup[];
+  directory: string;
+  auto_enabled: boolean;
+  auto_at: string;
+  keep_auto: number;
+  revision: string | null;
+}

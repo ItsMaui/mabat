@@ -1,11 +1,13 @@
-"""Background job: every 30 s run the handover tick (generate drafts, skip overdue ones).
+"""Background job: every 30 s run the handover tick (generate drafts, skip overdue ones) and, once a day,
+the automatic backup.
 A plain thread, no extra dependency; several workers are safe (the tick takes an advisory lock)."""
 import logging
 import threading
 from datetime import datetime
 
-from app.config import TZ
-from app.db import SessionLocal
+from app import backups
+from app.config import TZ, settings
+from app.db import SessionLocal, engine
 from app.handovers import tick
 
 log = logging.getLogger("mabat.scheduler")
@@ -26,6 +28,11 @@ def start() -> threading.Event:
                 run_once()
             except Exception:  # keep the loop alive (e.g. DB restarting)
                 log.exception("handover tick failed")
+            if settings.backups_enabled:
+                try:
+                    backups.auto_tick(engine)
+                except Exception:
+                    log.exception("automatic backup failed")
             stop.wait(INTERVAL_S)
 
     threading.Thread(target=loop, name="handover-scheduler", daemon=True).start()

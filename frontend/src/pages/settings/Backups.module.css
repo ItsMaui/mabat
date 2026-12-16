@@ -1,0 +1,43 @@
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 36px;
+  padding: 14px 16px;
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
+  border-radius: 12px;
+  box-shadow: var(--mb-shadow);
+}
+.status > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.label {
+  font: 500 12.5px/1.2 Rubik, sans-serif;
+  color: var(--mb-muted);
+}
+.value {
+  font-size: 15px;
+  color: var(--mb-ink);
+}
+.path {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+.advice {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--mb-ink-2);
+}
+.content {
+  color: var(--mb-ink-2);
+  font-size: 13.5px;
+}
+.steps {
+  margin: 0;
+  padding-inline-start: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+}

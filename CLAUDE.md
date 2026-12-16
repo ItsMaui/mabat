@@ -52,7 +52,7 @@ This document is the single source of truth for building the system. Companion f
 - Live date + time (updates every second)
 - Current shift name + current shift operators (names). Several shifts can be active at once (overlapping schemes) — show all.
 - User menu: **switch user** (החלף משתמש) and logout, available from every screen — used at shift change
-- Settings menu (admin): manage all descriptors, approval rules, shift types, order templates, users
+- Settings menu (admin): manage all descriptors, approval rules, shift types, order templates, users, backups
 
 ### 2.2 Navigation
 Dashboard · עבודות · תקלות · פקודות · משמרות · יומן מבצעי · חפיפה · מתארים · מפה · דוחות · יומן עדכונים
@@ -397,6 +397,18 @@ Screen `/log` (nav "יומן מבצעי"): what happened during the shift, in or
 - Table `log_entries` (migration 0011), API `backend/app/api/log.py`: `GET /api/log?date_from&date_to&kind&important&q&shift_id&record_id` (newest first, up to 1000), `POST`, `PUT /{id}`, `DELETE /{id}`. Editors and up write; viewers read.
 - Handover (4.5): every entry of the outgoing shift is an item (`entity_type 'log_entry'`): `log_important` must be acknowledged ("עברתי"), `log_entry` is for reading. Daily order (4.8): a section with the day's important entries.
 - Seed: a few entries per shift over the last 3 days.
+
+
+### 4.16 Backups (גיבויים) — Phase 2 (implemented)
+Settings → גיבויים (`/settings/backups`, admin): the whole database (the audit log included) and the uploaded files (photos, logos) in one zip. A daily automatic backup, "גיבוי עכשיו", download, upload of a backup file (from another machine or downloaded earlier), delete, and restore.
+
+**Restore** replaces all the data with the backup's, after typing "שחזור" to confirm. A backup of the current state is made first (`before-restore`), so a restore can be undone. It runs in one transaction (all or nothing), then puts the files back. The audit log gets a system entry ("הנתונים שוחזרו מגיבוי") with who restored and from which backup.
+
+**Implementation notes**
+- Engine `backend/app/backups.py`, API `backend/app/api/backups.py` (`require_admin`): `GET /api/backups`, `POST /api/backups`, `GET /{name}/download`, `DELETE /{name}`, `POST /upload` (multipart, up to 2 GB), `POST /{name}/restore {confirm: true}`. Errors: 404 `backup_not_found`, 422 `backup_invalid` / `backup_newer` / `confirm_required`, 409 `backup_busy` (a lock held too long).
+- File `mabat-YYYYMMDD-HHMMSS-<auto|manual|upload|before-restore>.zip`: `manifest.json` (format, created_at, schema revision, row counts, file list), `db/<table>.csv` per table (`COPY … CSV HEADER`), `files/…`. No `pg_dump`: plain `COPY` from Python, so the API image needs no PostgreSQL client and a backup moves between machines and Postgres versions.
+- A backup is a consistent snapshot (a `REPEATABLE READ, READ ONLY` transaction). A restore truncates every table, loads them parents-first with user triggers off (rows come back as they were; foreign keys are still checked) and resets the sequences. A backup from an older schema revision restores into the columns both have (new columns take their defaults); one from a newer revision is refused.
+- Where: `BACKUP_DIR` (default `DATA_DIR/backups`, i.e. the `appdata` volume; better a separate disk or mount in production). Automatic: every day from 02:30 Israel time (the scheduler thread; advisory lock across workers; `BACKUPS_ENABLED=false` turns it off), keeping the newest 14 automatic and 5 `before-restore` backups; manual and uploaded ones stay until deleted. Copying backups off the server is the operators' job (download).
 
 ---
 
