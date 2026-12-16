@@ -21,6 +21,11 @@ def login(body: LoginIn, response: Response, session: DbSession) -> UserOut:
     user = session.scalar(select(User).where(User.username == body.username.strip().lower()))
     if user is None or not user.is_active or not user.person.is_active or not verify_password(body.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid credentials")
+    _set_token(response, user)
+    return user_out(user)
+
+
+def _set_token(response: Response, user: User) -> None:
     response.set_cookie(
         settings.cookie_name,
         create_token(user.id),
@@ -30,6 +35,12 @@ def login(body: LoginIn, response: Response, session: DbSession) -> UserOut:
         secure=settings.cookie_secure,
         path="/",
     )
+
+
+@router.post("/refresh", response_model=UserOut)
+def refresh(user: CurrentUser, response: Response) -> UserOut:
+    """A fresh token for the logged-in user: the wall display (מסך קיר) stays logged in while it runs."""
+    _set_token(response, user)
     return user_out(user)
 
 

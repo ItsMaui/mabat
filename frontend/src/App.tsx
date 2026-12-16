@@ -3,6 +3,7 @@ import { RequireAuth } from "./auth";
 import { AppLayout } from "./components/AppLayout";
 import { MapPage } from "./pages/map/MapPage";
 import { ReportsPage } from "./pages/reports/ReportsPage";
+import { WallPage } from "./pages/wall/WallPage";
 import { LoginPage } from "./pages/LoginPage";
 import { IncidentsPage } from "./pages/incidents/IncidentsPage";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
@@ -53,6 +54,14 @@ export function App() {
         element={
           <RequireAuth>
             <OrderPrintPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/wall"
+        element={
+          <RequireAuth>
+            <WallPage />
           </RequireAuth>
         }
       />

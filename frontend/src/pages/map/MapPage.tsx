@@ -137,7 +137,8 @@ function drawGrid(map: L.Map, layer: L.LayerGroup) {
   }
 }
 
-export function MapPage() {
+/** `wall`: the wall display's map (no title or tools, fills its box). */
+export function MapPage({ wall = false }: { wall?: boolean }) {
   const can = useCan();
   const { data: settings } = useMapSettings();
   const { points, missing, loaded } = usePoints();
@@ -253,9 +254,9 @@ export function MapPage() {
   const swatch = (kind: Kind) => ({ sites: classes.site, equipment: classes.equip, supernova: classes.pkg })[kind];
 
   return (
-    <Stack gap="md">
+    <Stack gap="md" h={wall ? "100%" : undefined}>
       {editing && settings && <SettingsModal settings={settings} onClose={() => setEditing(false)} />}
-      <Group justify="space-between">
+      {!wall && <Group justify="space-between">
         <Title order={2} fz={24}>
           {he.map.title}
         </Title>
@@ -271,9 +272,9 @@ export function MapPage() {
             </Button>
           )}
         </Group>
-      </Group>
+      </Group>}
 
-      <div className={classes.wrap}>
+      <div className={classes.wrap} data-wall={wall || undefined}>
         <div ref={box} className={classes.map} />
 
         <aside className={classes.panel} aria-label={he.map.layers}>

@@ -1,0 +1,231 @@
+.wall {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--mb-ground);
+  overflow: hidden;
+}
+/* idle: the pointer and the controls step back */
+.wall[data-idle] {
+  cursor: none;
+}
+.wall[data-idle] .controls {
+  opacity: 0.25;
+}
+
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  height: 64px;
+  padding-inline: 22px;
+  background: var(--mb-bar);
+  color: var(--mb-bar-ink);
+  white-space: nowrap;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.name {
+  font: 700 22px/1 Rubik, sans-serif;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  height: 100%;
+}
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-inline: 16px;
+  border: 0;
+  background: none;
+  color: var(--mb-bar-muted);
+  font: 500 15px/1 Rubik, sans-serif;
+  cursor: pointer;
+}
+.tab:hover {
+  color: var(--mb-bar-ink);
+}
+.tab[data-active] {
+  color: var(--mb-bar-ink);
+  font-weight: 600;
+}
+.tab[data-active]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 10px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--mb-bar-line);
+}
+.tab:focus-visible {
+  outline: 2px solid var(--mb-sun);
+  outline-offset: -4px;
+}
+/* time left on the current screen */
+.progress {
+  position: absolute;
+  inset-inline: 10px;
+  bottom: 0;
+  height: 3px;
+  z-index: 1;
+  border-radius: 3px 3px 0 0;
+  background: var(--mb-sun);
+  transform-origin: right;
+  transition: transform 1s linear;
+}
+:global([dir="ltr"]) .progress {
+  transform-origin: left;
+}
+
+.end {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+.controls {
+  display: flex;
+  gap: 2px;
+  transition: opacity 300ms;
+}
+.tool {
+  color: var(--mb-bar-muted);
+}
+.tool:hover {
+  color: var(--mb-bar-ink);
+  background: var(--mb-bar-2);
+}
+
+.main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px;
+}
+.screen {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.screen[data-screen="map"] {
+  overflow: hidden;
+}
+
+.paused {
+  position: fixed;
+  bottom: 16px;
+  inset-inline-start: 50%;
+  transform: translateX(50%);
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: var(--mb-bar);
+  color: var(--mb-bar-ink);
+  font-size: 13px;
+  box-shadow: var(--mb-shadow);
+}
+
+/* ------------------------------------------------ alerts screen */
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.alertsTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0;
+  font: 700 26px/1.2 Rubik, sans-serif;
+  color: var(--mb-ink);
+}
+.alertsCount {
+  font: 500 16px/1 Rubik, sans-serif;
+  color: var(--mb-muted);
+  display: flex;
+  gap: 10px;
+}
+.dangerCount {
+  color: var(--mantine-color-red-light-color);
+}
+.allClear {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 12vh 0;
+  font: 500 22px/1.3 Rubik, sans-serif;
+  color: var(--mb-muted);
+}
+.allClear svg {
+  color: var(--mantine-color-green-6);
+}
+.alertGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 14px;
+}
+.alert {
+  --c: var(--mantine-color-orange-6);
+  display: flex;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
+  border-inline-start: 5px solid var(--c);
+  box-shadow: var(--mb-shadow);
+}
+.alert[data-severity="danger"] {
+  --c: var(--mantine-color-red-6);
+}
+.alertIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+}
+.alertBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.alertKind {
+  font: 600 14px/1.3 Rubik, sans-serif;
+  color: var(--c);
+}
+.alertWhat {
+  font: 600 20px/1.3 Rubik, sans-serif;
+  color: var(--mb-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.alertDetail {
+  font-size: 15px;
+  color: var(--mb-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alertWhen {
+  font-size: 15px;
+  color: var(--mb-muted);
+}

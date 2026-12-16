@@ -372,6 +372,14 @@ A search field in the top bar (also Ctrl+K / ⌘K or `/` from anywhere) opens a 
 - `GET /api/search?q=` (`backend/app/api/search.py`, any logged-in user): case-insensitive substring (`ILIKE`, `%` and `_` are literal), at least 2 characters. One SQL per kind in `QUERIES`; `more` says a kind has more than shown.
 - UI `components/GlobalSearch.tsx`.
 
+
+### 4.14 Wall display (מסך קיר) — Phase 2 (implemented)
+`/wall` (the TV icon in the top bar): for the operations center's wall screen. Full screen, no menus; a slim bar with the current shift, the clock and the controls. It rotates between screens: the dashboard (4.7), the map (3.8, without its tools) and the live alerts in large cards (4.11). Each screen refreshes its data when it comes up (the dashboard also every 30 s).
+
+**Implementation notes**
+- `frontend/src/pages/wall/WallPage.tsx`, outside the app shell. Settings per workstation (`localStorage` `mabat-wall`): which screens, seconds per screen (30 s – 5 min), display size (100 / 125 / 150 %, CSS `zoom`). Keys: space pauses / resumes, arrows change screen, F toggles full screen. The pointer and the controls fade after 4 s without movement. The lock banner shows here too.
+- The session stays alive while the wall runs: `POST /api/auth/refresh` (every hour) issues a fresh token for the logged-in user.
+
 ---
 
 ## 5. Data Model Summary

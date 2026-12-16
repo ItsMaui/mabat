@@ -18,7 +18,7 @@ import { he } from "../he";
 import { elapsed, shortWhen } from "../pages/incidents/shared";
 import classes from "./AlertsMenu.module.css";
 
-const ICONS: Record<AlertKind, typeof IconBell> = {
+export const ALERT_ICONS: Record<AlertKind, typeof IconBell> = {
   incident_stale: IconAlertTriangle,
   chazlash_passed: IconHourglassHigh,
   chazlash_soon: IconHourglassHigh,
@@ -29,7 +29,7 @@ const ICONS: Record<AlertKind, typeof IconBell> = {
 };
 
 /** Where each alert's record opens (?open=<id>). */
-const PATHS: Record<AlertKind, string> = {
+export const ALERT_PATHS: Record<AlertKind, string> = {
   incident_stale: "/incidents",
   chazlash_passed: "/descriptors/supernova",
   chazlash_soon: "/descriptors/supernova",
@@ -40,7 +40,7 @@ const PATHS: Record<AlertKind, string> = {
 };
 
 /** The alert's moment in words, relative to now. */
-function when(a: Alert, now: number): string {
+export function alertWhen(a: Alert, now: number): string {
   const nowIso = new Date(now).toISOString();
   const future = new Date(a.at).getTime() > now;
   const span = future ? elapsed(nowIso, a.at) : elapsed(a.at, nowIso);
@@ -141,7 +141,7 @@ export function AlertsMenu() {
           <ScrollArea.Autosize mah={460} type="auto">
             <div className={classes.list}>
               {alerts.map((a) => {
-                const Icon = ICONS[a.kind];
+                const Icon = ALERT_ICONS[a.kind];
                 return (
                   <UnstyledButton
                     key={a.id}
@@ -150,7 +150,7 @@ export function AlertsMenu() {
                     data-new={!seen.has(a.id) || undefined}
                     onClick={() => {
                       toggle(false);
-                      navigate(`${PATHS[a.kind]}?open=${a.entity_id}`);
+                      navigate(`${ALERT_PATHS[a.kind]}?open=${a.entity_id}`);
                     }}
                   >
                     <span className={classes.icon}>
@@ -160,7 +160,7 @@ export function AlertsMenu() {
                       <span className={classes.kind}>{he.alerts.kinds[a.kind]}</span>
                       <span className={classes.what}>{a.title}</span>
                       {a.detail && <span className={classes.detail}>{a.detail}</span>}
-                      <span className={`${classes.when} tabular`}>{when(a, now)}</span>
+                      <span className={`${classes.when} tabular`}>{alertWhen(a, now)}</span>
                     </span>
                   </UnstyledButton>
                 );

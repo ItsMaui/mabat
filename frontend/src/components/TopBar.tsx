@@ -1,5 +1,6 @@
 import { ActionIcon, Image, Menu, Tooltip } from "@mantine/core";
-import { IconCheck, IconMoon, IconSun, IconSunMoon } from "@tabler/icons-react";
+import { Link } from "react-router-dom";
+import { IconCheck, IconDeviceTv, IconMoon, IconSun, IconSunMoon } from "@tabler/icons-react";
 import { useAppearance, type Appearance } from "../dayNight";
 import { he } from "../he";
 import { AlertsMenu } from "./AlertsMenu";
@@ -44,6 +45,11 @@ export function TopBar() {
         <div className={classes.tools}>
           <AlertsMenu />
           <AppearanceMenu />
+          <Tooltip label={he.wall.open}>
+            <ActionIcon component={Link} to="/wall" variant="subtle" size="lg" className={classes.tool} aria-label={he.wall.open}>
+              <IconDeviceTv size={20} stroke={1.7} />
+            </ActionIcon>
+          </Tooltip>
           <SettingsMenu />
           <ReadOnlyBadge />
         </div>

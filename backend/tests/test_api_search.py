@@ -39,3 +39,12 @@ def test_viewer_can_search(client):
     from tests.test_permissions import _user
     login(client, _user(client, "viewer", 0), "secret1")
     assert client.get("/api/search", params={"q": "אתר"}).status_code == 200
+
+
+def test_refresh_token(client):
+    """The wall display renews its session (spec 4.14)."""
+    assert client.post("/api/auth/refresh").status_code == 401
+    login(client)
+    r = client.post("/api/auth/refresh")
+    assert r.status_code == 200 and r.json()["username"] == "admin"
+    assert "set-cookie" in r.headers
