@@ -364,6 +364,14 @@ Screen `/reports` (nav "דוחות", every role): trends over a date range — l
 - Charts are small in-house SVG / HTML components (`frontend/src/components/charts/`: `TrendChart`, `RankBars`, `SegmentBar`, `Legend`), no chart library. Series palette validated for colour-blind separation, light and dark (`Charts.module.css`).
 - Seed: 90 days of fake history (closed incidents, past works with outages and approvals, equipment status changes backdated in `audit_log`, 8 weeks of past shifts), so the screen has data to show.
 
+
+### 4.13 Global search (חיפוש) — Phase 2 (implemented)
+A search field in the top bar (also Ctrl+K / ⌘K or `/` from anywhere) opens a dialog that finds any record as you type: works (purpose, site), incidents (description, site, equipment number), orders (title, content), people (name, מ.א, phone), sites (name, נ.צ), equipment (type, number, נ.צ), supernova packages (code, serial, kit), luxury items (platform, location, sub-unit), units. Results are grouped by kind (6 each, active first, then newest), with the record's status; arrows + Enter or a click open it (`?open=<id>`).
+
+**Implementation notes**
+- `GET /api/search?q=` (`backend/app/api/search.py`, any logged-in user): case-insensitive substring (`ILIKE`, `%` and `_` are literal), at least 2 characters. One SQL per kind in `QUERIES`; `more` says a kind has more than shown.
+- UI `components/GlobalSearch.tsx`.
+
 ---
 
 ## 5. Data Model Summary

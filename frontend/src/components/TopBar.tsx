@@ -5,6 +5,7 @@ import { he } from "../he";
 import { AlertsMenu } from "./AlertsMenu";
 import { BrandMark } from "./BrandMark";
 import { CurrentShift } from "./CurrentShift";
+import { GlobalSearch } from "./GlobalSearch";
 import { LiveClock } from "./LiveClock";
 import { SettingsMenu } from "./SettingsMenu";
 import { ReadOnlyBadge } from "./ReadOnlyBadge";
@@ -37,6 +38,7 @@ export function TopBar() {
       </div>
 
       <div className={classes.end}>
+        <GlobalSearch />
         <LiveClock />
         <CurrentShift />
         <div className={classes.tools}>

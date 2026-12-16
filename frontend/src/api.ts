@@ -548,3 +548,17 @@ export interface Report {
   equipment: { equipment_id: string; label: string; unit_name: string; down_hours: number; downs: number; availability: number }[];
   operators: { person_id: string; name: string; color: string | null; shifts: number; hours: number; nights: number }[];
 }
+
+export type SearchKind =
+  | "works" | "incidents" | "orders" | "people" | "sites" | "equipment" | "supernova" | "luxury" | "units";
+export interface SearchHit {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  status: string | null;
+  at: string;
+}
+export interface SearchResponse {
+  q: string;
+  groups: { kind: SearchKind; hits: SearchHit[]; more: boolean }[];
+}
