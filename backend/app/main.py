@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from sqlalchemy import text
 
 from app import errors, scheduler
-from app.api import alerts, audit, backups, log, reports, search, auth, dashboard, descriptors, handovers, incidents, daily_order, orders, people, schedule, settings_api, shift_board, shifts, works
+from app.api import alerts, audit, backups, log, phonebook, timeline, reports, search, auth, dashboard, descriptors, handovers, incidents, daily_order, orders, people, schedule, settings_api, shift_board, shifts, works
 from app.api import map as map_api
 from app.config import settings
 from app.db import engine
@@ -43,6 +43,8 @@ api.include_router(reports.router)
 api.include_router(search.router)
 api.include_router(log.router)
 api.include_router(backups.router)
+api.include_router(phonebook.router)
+api.include_router(timeline.router)
 api.include_router(orders.router)
 api.include_router(map_api.router)
 

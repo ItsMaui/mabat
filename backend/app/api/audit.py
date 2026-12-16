@@ -20,7 +20,7 @@ AUDITED_TABLES = {
     "approval_rules", "shift_schemes", "shift_types", "shifts", "shift_assignments", "shift_constraints",
     "works", "work_sites", "work_outages", "work_approvals", "incidents", "incident_updates",
     "order_templates", "orders", "handovers", "handover_items", "schedule_rules",
-    "platforms", "supernova_packages", "map_settings", "luxury_items", "log_entries",
+    "platforms", "supernova_packages", "map_settings", "luxury_items", "log_entries", "contacts",
 }
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
@@ -162,6 +162,7 @@ RECORD_LABEL_SQL: dict[str, str] = {
     "incidents": f"SELECT id::text, description FROM incidents WHERE {_IDS}",
     "orders": f"SELECT id::text, title FROM orders WHERE {_IDS}",
     "log_entries": f"SELECT id::text, left(body, 80) FROM log_entries WHERE {_IDS}",
+    "contacts": f"SELECT id::text, name FROM contacts WHERE {_IDS}",
     "handovers": f"SELECT h.id::text, {_SHIFT} FROM handovers h JOIN shifts s ON s.id = h.outgoing_shift_id "
                  f"JOIN shift_types st ON st.id = s.shift_type_id JOIN shift_schemes sc ON sc.id = st.scheme_id "
                  f"WHERE h.{_IDS}",

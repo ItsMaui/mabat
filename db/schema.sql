@@ -21,7 +21,17 @@ CREATE TYPE audit_action      AS ENUM ('insert', 'update', 'delete', 'system');
 CREATE TYPE user_role         AS ENUM ('viewer', 'editor', 'approver', 'admin');  -- צפייה / עריכה / אישור / מנהל
 
 -- ---------------------------------------------------------------------
--- 1. PEOPLE (מתאר אנשים)
+-- 1. UNITS (יחידות) - shared by people, sites, equipment, approvers
+-- ---------------------------------------------------------------------
+CREATE TABLE units (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name            TEXT NOT NULL UNIQUE,
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------
+-- 2. PEOPLE (מתאר אנשים)
 -- ---------------------------------------------------------------------
 CREATE TABLE people (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -34,6 +44,8 @@ CREATE TABLE people (
     photo_url       TEXT,                          -- shift_operator only
     red_phone       TEXT,                          -- other only
     color           TEXT,                          -- shift_operator only: '#rrggbb', highlights their shifts
+    unit_id         UUID REFERENCES units(id),     -- phone book: the person's unit
+    position        TEXT,                          -- phone book: role / job title (תפקיד)
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -50,16 +62,6 @@ CREATE TABLE users (
     username        TEXT NOT NULL UNIQUE,
     password_hash   TEXT NOT NULL,
     role            user_role NOT NULL DEFAULT 'editor',  -- each role can do everything the previous one can
-    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- ---------------------------------------------------------------------
--- 2. UNITS (יחידות) - shared by sites, equipment, approvers
--- ---------------------------------------------------------------------
-CREATE TABLE units (
-    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name            TEXT NOT NULL UNIQUE,
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -347,6 +349,20 @@ CREATE TABLE log_entries (                        -- יומן מבצעי
 );
 CREATE INDEX idx_log_entries_occurred ON log_entries (occurred_at DESC);
 
+-- Phone book entries that are not people: call centers, duty desks, general lines (spec 4.17)
+CREATE TABLE contacts (                           -- מוקדים ומספרים
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name            TEXT NOT NULL CHECK (btrim(name) <> ''),
+    unit_id         UUID REFERENCES units(id),
+    phone           TEXT,
+    red_phone       TEXT,
+    notes           TEXT,
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT chk_contact_has_number CHECK (phone IS NOT NULL OR red_phone IS NOT NULL)
+);
+
 -- ---------------------------------------------------------------------
 -- 9. ORDERS (פקודות)
 -- ---------------------------------------------------------------------
@@ -524,7 +540,7 @@ BEGIN
         'incidents','incident_updates',
         'order_templates','orders',
         'handovers','handover_items','schedule_rules',
-        'platforms','supernova_packages','map_settings','luxury_items','log_entries'
+        'platforms','supernova_packages','map_settings','luxury_items','log_entries','contacts'
     ] LOOP
         EXECUTE format(
             'CREATE TRIGGER trg_audit_%1$s AFTER INSERT OR UPDATE OR DELETE ON %1$I
@@ -532,7 +548,7 @@ BEGIN
     END LOOP;
 
     FOREACH t IN ARRAY ARRAY['people','sites','equipment','works','orders','schedule_rules',
-                             'supernova_packages','map_settings','luxury_items','log_entries'] LOOP
+                             'supernova_packages','map_settings','luxury_items','log_entries','contacts'] LOOP
         EXECUTE format(
             'CREATE TRIGGER trg_touch_%1$s BEFORE UPDATE ON %1$I
              FOR EACH ROW EXECUTE FUNCTION touch_updated_at();', t);

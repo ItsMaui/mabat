@@ -4,6 +4,7 @@ Usage:
     python -m app.seed            # seed an empty database
     python -m app.seed --reset    # wipe all business data first (dev only!)
     python -m app.seed --if-empty # used by the dev container on start
+    python -m app.seed --reset --admin-only  # wipe everything, keep only the admin user
 
 All fake users share the password DEV_PASSWORD below.
 """
@@ -32,7 +33,7 @@ TABLES = [
     "log_entries", "handover_items", "handovers", "orders", "order_templates", "incident_updates", "incidents",
     "work_approvals", "work_outages", "work_sites", "works", "shift_constraints", "shift_assignments",
     "shifts", "shift_types", "shift_schemes", "approval_rules", "outage_types", "approvers",
-    "luxury_items", "supernova_packages", "platforms",
+    "luxury_items", "supernova_packages", "platforms", "contacts",
     "equipment", "equipment_types", "sites", "units", "users", "people", "audit_log",
 ]
 
@@ -54,6 +55,17 @@ PLATFORMS = ["פלטפורמת דמה א'", "פלטפורמת דמה ב'", "פל
 HISTORY_WEEKS = 8   # past weeks of shifts
 HISTORY_DAYS = 90   # past days of incidents, works and equipment status changes (reports)
 LOCATIONS = ["מוצב דמה 1", "מוצב דמה 2", "מוצב דמה 3", "בסיס דמה צפון", "בסיס דמה מערב", "חפ\"ק דמה"]
+POSITIONS = ["קצין תקשוב", "מפקד אתר", "קצין אג\"ם", "נגד תקשוב", "ראש מדור", "קצין מבצעים", "רכז אחזקה"]
+# Phone book lines that are not people (spec 4.17): (name, unit index or None, has phone, has red phone, notes)
+CONTACTS = [
+    ("מוקד תקשוב דמה", None, True, True, "פעיל 24/7"),
+    ("חמ\"ל דמה א'", 0, True, True, None),
+    ("חמ\"ל דמה ב'", 1, True, True, None),
+    ("תורן אחזקה דמה", 2, True, False, "בשעות הלילה דרך המוקד"),
+    ("מוקד חשמל דמה", None, True, False, None),
+    ("מוקד תמסורת דמה", 3, False, True, None),
+    ("קו פנימי חמ\"ל", None, False, True, None),
+]
 OUTAGE_TYPES = ["השבתת חשמל", "השבתת תמסורת", "השבתת קו", "השבתת אנטנה", "השבתת מיזוג"]
 SCHEMES = {
     "8-8-8": [("בוקר", time(8), time(16)), ("צהריים", time(16), time(0)), ("לילה", time(0), time(8))],
@@ -74,6 +86,23 @@ def fake_phone() -> str:
 
 def ins(session: Session, sql: str, **params) -> str:
     return session.execute(text(sql + " RETURNING id"), params).scalar_one()
+
+
+def seed_phonebook(session: Session, units: list, operators: list, others: list) -> None:
+    """Units and positions of people, and the general lines (own generator: the rest of the seed stays the same)."""
+    r = random.Random(17)
+    for i, pid in enumerate(operators):
+        session.execute(text("UPDATE people SET unit_id = :u, position = :p WHERE id = :id"),
+                        {"u": units[0], "p": "אחראי משמרת" if i < 2 else "סמב\"צ", "id": pid})
+    for pid in others:
+        session.execute(text("UPDATE people SET unit_id = :u, position = :p WHERE id = :id"),
+                        {"u": r.choice(units), "p": r.choice(POSITIONS), "id": pid})
+    for name, unit, phone, red, notes in CONTACTS:
+        session.execute(text("""INSERT INTO contacts (name, unit_id, phone, red_phone, notes)
+                                VALUES (:n, :u, :p, :r, :notes)"""),
+                        {"n": name, "u": units[unit] if unit is not None else None,
+                         "p": f"0{r.randint(2, 9)}-{r.randint(1000000, 9999999)}" if phone else None,
+                         "r": f"{r.randint(1000, 9999)}" if red else None, "notes": notes})
 
 
 def seed(session: Session) -> None:
@@ -119,6 +148,7 @@ def seed(session: Session) -> None:
     units = [ins(session, "INSERT INTO units (name) VALUES (:n)", n=n) for n in UNITS]
     sites = [ins(session, "INSERT INTO sites (name, unit_id, grid_ref) VALUES (:n, :u, :g)",
                  n=n, u=rng.choice(units), g=fake_grid_ref()) for n in SITES]
+    seed_phonebook(session, units, [pid for pid, _ in operators], [*others, admin_pid])
     eq_types = [ins(session, "INSERT INTO equipment_types (name) VALUES (:n)", n=n) for n in EQUIPMENT_TYPES]
     for i in range(25):
         session.execute(text("""INSERT INTO equipment (type_id, serial_number, grid_ref, status, unit_id)
@@ -446,9 +476,28 @@ def seed_orders(session: Session) -> None:
                          "at": datetime.now(TZ) - timedelta(days=ago)})
 
 
+def seed_admin_only(session: Session) -> None:
+    """An empty system: only the admin user (and its person), plus the definitions the system needs to work:
+    the three shift schemes (spec 4.4) and the general order template. No units, sites, people or history."""
+    admin_pid = ins(session, """INSERT INTO people (category, full_name, rank, phone, personal_number, service)
+                                VALUES ('other', 'מנהל מערכת', 'רס"ן', '050-0000000', '7000000', 'regular')""")
+    session.execute(text("""INSERT INTO users (person_id, username, password_hash, role)
+                            VALUES (:p, 'admin', :h, 'admin')"""), {"p": admin_pid, "h": hash_password(DEV_PASSWORD)})
+    for scheme, types in SCHEMES.items():
+        sid = ins(session, "INSERT INTO shift_schemes (name) VALUES (:n)", n=scheme)
+        for order, (name, start, end) in enumerate(types):
+            session.execute(text("""INSERT INTO shift_types (scheme_id, name, start_time, end_time, sort_order)
+                                    VALUES (:s, :n, :st, :en, :o)"""),
+                            {"s": sid, "n": name, "st": start, "en": end, "o": order})
+    session.execute(text("INSERT INTO order_templates (name, schema) VALUES (:n, CAST(:s AS jsonb))"),
+                    {"n": "פקודה כללית", "s": json.dumps(GENERAL_TEMPLATE, ensure_ascii=False)})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--reset", action="store_true", help="truncate all tables first (DEV ONLY)")
+    parser.add_argument("--admin-only", action="store_true",
+                        help="only the admin user (+ shift schemes and the general order template), no demo data")
     parser.add_argument("--if-empty", action="store_true", help="seed only if the DB is empty; otherwise exit quietly")
     args = parser.parse_args()
     with SessionLocal() as session, session.begin():
@@ -459,6 +508,10 @@ def main() -> None:
                 print("Database already has data; skipping seed.")
                 return
             sys.exit("Database already has data. Use --reset to wipe it (dev only).")
+        if args.admin_only:
+            seed_admin_only(session)
+            print(f"Empty system. Login: admin / {DEV_PASSWORD}")
+            return
         seed(session)
         seed_handovers(session)
         seed_orders(session)

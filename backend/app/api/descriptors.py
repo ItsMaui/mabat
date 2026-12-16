@@ -3,17 +3,18 @@ platforms and supernova packages (phase 2, spec 3.8).
 Editable by every authenticated user (MVP, spec 4.9). People live in people.py."""
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator
 from sqlalchemy.orm import Session
 
 from app.crud import register_crud
 from app.errors import api_error
-from app.models import (Approver, Equipment, EquipmentType, LuxuryItem, OutageType, Person, Platform, Site,
+from app.models import (Approver, Contact, Equipment, EquipmentType, LuxuryItem, OutageType, Person, Platform, Site,
                         SupernovaPackage, Unit)
-from app.validation import GridRef, IsraelDateTime, Name, OptGridRef, OptText, ensure_active, partial
+from app.validation import (GridRef, IsraelDateTime, Name, OptGridRef, OptPhone, OptText, ShortText, ensure_active,
+                            blank_to_none, partial)
 
 router = APIRouter(tags=["descriptors"])
 
@@ -244,3 +245,35 @@ register_crud(router, path="/luxury-items", model=LuxuryItem, create=LuxuryIn,
               order_by=LuxuryItem.created_at,
               validate=_check_refs({"platform_id": Platform, "unit_id": Unit,
                                     "supernova_package_id": SupernovaPackage}))
+
+
+# --- contacts (phone book entries that are not people, spec 4.17) -------------
+class ContactIn(BaseModel):
+    name: Name
+    unit_id: uuid.UUID | None = None
+    phone: OptPhone = None
+    red_phone: OptPhone = None
+    notes: Annotated[ShortText | None, BeforeValidator(blank_to_none)] = None
+
+
+class ContactOut(ContactIn):
+    id: uuid.UUID
+    unit_name: str | None
+    is_active: bool
+    updated_at: datetime
+
+
+def _contact_out(c: Contact) -> ContactOut:
+    return ContactOut(id=c.id, name=c.name, unit_id=c.unit_id, unit_name=c.unit.name if c.unit else None,
+                      phone=c.phone, red_phone=c.red_phone, notes=c.notes, is_active=c.is_active,
+                      updated_at=c.updated_at)
+
+
+def _validate_contact(session: Session, c: Contact, data: dict) -> None:
+    _check_refs({"unit_id": Unit})(session, c, data)
+    if c.phone is None and c.red_phone is None:
+        raise api_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "contact_number_required", "phone")
+
+
+register_crud(router, path="/contacts", model=Contact, create=ContactIn, update=partial(ContactIn, "ContactPatch"),
+              out=_contact_out, out_model=ContactOut, order_by=Contact.name, validate=_validate_contact)

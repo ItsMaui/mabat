@@ -30,9 +30,13 @@ class Person(Base):
     photo_url: Mapped[str | None] = mapped_column(Text)
     red_phone: Mapped[str | None] = mapped_column(Text)
     color: Mapped[str | None] = mapped_column(Text)
+    unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id"))
+    position: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    unit: Mapped["Unit | None"] = relationship(lazy="joined")
 
 
 class User(Base):
@@ -445,3 +449,19 @@ class LogEntry(Base):
     work: Mapped[Work | None] = relationship(lazy="joined")
     shift: Mapped[Shift | None] = relationship(lazy="joined")
     author: Mapped[User | None] = relationship(lazy="joined")
+
+
+class Contact(Base):
+    """Phone book entry that is not a person: a call center, duty desk or general line (spec 4.17)."""
+    __tablename__ = "contacts"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str] = mapped_column(Text)
+    unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id"))
+    phone: Mapped[str | None] = mapped_column(Text)
+    red_phone: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    unit: Mapped[Unit | None] = relationship(lazy="joined")

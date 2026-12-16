@@ -31,9 +31,16 @@ QUERIES: dict[str, str] = {
         FROM orders o JOIN order_templates t ON t.id = o.template_id
         WHERE o.title ILIKE :q OR o.content::text ILIKE :q""",
     "people": """
-        SELECT id, full_name, concat_ws(' · ', rank, personal_number, phone), CASE WHEN is_active THEN NULL ELSE 'inactive' END,
-               created_at
-        FROM people WHERE full_name ILIKE :q OR personal_number ILIKE :q OR phone ILIKE :q OR red_phone ILIKE :q""",
+        SELECT p.id, p.full_name, concat_ws(' · ', p.rank, p.position, u.name, p.phone),
+               CASE WHEN p.is_active THEN NULL ELSE 'inactive' END, p.created_at
+        FROM people p LEFT JOIN units u ON u.id = p.unit_id
+        WHERE p.full_name ILIKE :q OR p.personal_number ILIKE :q OR p.phone ILIKE :q OR p.red_phone ILIKE :q
+              OR p.position ILIKE :q""",
+    "contacts": """
+        SELECT c.id, c.name, concat_ws(' · ', u.name, c.phone, c.red_phone),
+               CASE WHEN c.is_active THEN NULL ELSE 'inactive' END, c.created_at
+        FROM contacts c LEFT JOIN units u ON u.id = c.unit_id
+        WHERE c.name ILIKE :q OR c.phone ILIKE :q OR c.red_phone ILIKE :q OR c.notes ILIKE :q""",
     "sites": """
         SELECT s.id, s.name, concat_ws(' · ', u.name, s.grid_ref), CASE WHEN s.is_active THEN NULL ELSE 'inactive' END,
                s.created_at

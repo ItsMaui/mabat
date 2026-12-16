@@ -51,6 +51,7 @@ OPERATOR_COLORS = (
 )
 Color = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^#[0-9a-fA-F]{6}$")]
 Phone = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9+\-\s]{3,20}$")]
+OptPhone = Annotated[Phone | None, BeforeValidator(blank_to_none)]
 PersonalNumber = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\d{5,9}$")]
 Username = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z][A-Za-z0-9._-]{1,31}$")]
 Password = Annotated[str, StringConstraints(min_length=6, max_length=128)]

@@ -13,8 +13,8 @@ from app.crud import get_or_404, register_crud
 from app.deps import AuditedSession, current_user
 from app.errors import api_error
 from app.files import delete_image, save_image, serve_image
-from app.models import Approver, Person, Shift, ShiftAssignment, User
-from app.validation import OPERATOR_COLORS, Color, Name, PersonalNumber, Phone, partial
+from app.models import Approver, Person, Shift, ShiftAssignment, Unit, User
+from app.validation import OPERATOR_COLORS, Color, Name, OptText, PersonalNumber, Phone, ensure_active, partial
 
 router = APIRouter(tags=["people"])
 
@@ -27,10 +27,13 @@ class PersonIn(BaseModel):
     service: Literal["regular", "reserve"]
     red_phone: Phone | None = None
     color: Color | None = None  # shift_operator only; picked automatically when omitted
+    unit_id: uuid.UUID | None = None  # phone book
+    position: OptText = None  # תפקיד (phone book)
 
 
 class PersonOut(PersonIn):
     id: uuid.UUID
+    unit_name: str | None
     photo_url: str | None
     is_active: bool
     username: str | None
@@ -40,6 +43,7 @@ class PersonOut(PersonIn):
 def person_out(p: Person, username: str | None = None) -> PersonOut:
     return PersonOut(id=p.id, category=p.category, full_name=p.full_name, rank=p.rank, phone=p.phone,
                      personal_number=p.personal_number, service=p.service, red_phone=p.red_phone, color=p.color,
+                     unit_id=p.unit_id, unit_name=p.unit.name if p.unit else None, position=p.position,
                      photo_url=p.photo_url, is_active=p.is_active, username=username, updated_at=p.updated_at)
 
 
@@ -53,6 +57,8 @@ def next_operator_color(session: Session, exclude_id: uuid.UUID | None = None) -
 
 
 def _validate_person(session: Session, person: Person, data: dict) -> None:
+    if data.get("unit_id"):
+        ensure_active(session, Unit, data["unit_id"], "unit_id")
     # Fields that only exist for one category are cleared for the other (spec 3.1).
     if person.category == "shift_operator":
         person.red_phone = None

@@ -54,6 +54,14 @@ docker compose up -d --build
 docker compose exec api python -m app.seed --reset
 ```
 
+### מערכת ריקה (רק המשתמש admin)
+
+מוחק את כל הנתונים ומשאיר רק את המשתמש admin (סיסמה mabat123), את שלוש תצורות המשמרות ואת תבנית הפקודה הכללית:
+
+```bash
+docker compose exec api python -m app.seed --reset --admin-only
+```
+
 ### מחיקה מלאה (כולל בסיס הנתונים)
 
 ```bash

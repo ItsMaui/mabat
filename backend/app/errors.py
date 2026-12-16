@@ -21,6 +21,7 @@ CONSTRAINT_FIELDS = {
     "platforms_name_key": "name",
     "supernova_packages_package_code_key": "package_code",
     "luxury_items_supernova_package_id_key": "supernova_package_id",
+    "chk_contact_has_number": "phone",
 }
 
 
