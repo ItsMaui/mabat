@@ -75,3 +75,19 @@
     animation: none;
   }
 }
+
+/* printing a screen (e.g. the phone book): the page only, without the shell */
+@media print {
+  .header {
+    display: none !important;
+  }
+  .main {
+    padding-top: 0 !important;
+    background: none;
+    min-height: 0;
+  }
+  .page {
+    padding: 0;
+    max-width: none;
+  }
+}

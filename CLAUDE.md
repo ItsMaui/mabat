@@ -55,7 +55,7 @@ This document is the single source of truth for building the system. Companion f
 - Settings menu (admin): manage all descriptors, approval rules, shift types, order templates, users, backups
 
 ### 2.2 Navigation
-Dashboard · עבודות · תקלות · פקודות · משמרות · יומן מבצעי · חפיפה · מתארים · מפה · דוחות · יומן עדכונים
+Dashboard · עבודות · תקלות · פקודות · משמרות · יומן מבצעי · חפיפה · ספר טלפונים · מתארים · מפה · דוחות · יומן עדכונים
 
 ---
 
@@ -76,6 +76,8 @@ Single table `people`, field `category`:
 | Photo | ✓ | ✗ |
 | Red phone (טלפון אדום) | ✗ | ✓ |
 | Color (`#rrggbb`, from a fixed palette) | ✓ | ✗ |
+| Unit (יחידה, optional) — phone book | ✓ | ✓ |
+| Position (תפקיד, optional) — phone book | ✓ | ✓ |
 
 Form shows/hides fields by category. DB enforces with CHECK constraints.
 Category is also enforced by triggers: only `shift_operator` can be assigned to shifts; an approver's contact must be `other`.
@@ -83,7 +85,7 @@ Photos are stored on a local volume served by the app (never external URLs).
 An operator's color is chosen in the person form (default: the palette color used by the fewest active operators; the API picks it when omitted) and highlights their shifts on the board.
 
 ### 3.2 Units (יחידות)
-Lookup table shared by sites, equipment and approvers.
+Lookup table shared by people, sites, equipment, approvers and contacts.
 
 ### 3.3 Communication sites (מתאר אתרי קשר)
 Name, responsible unit, grid reference (נ.צ).
@@ -410,6 +412,21 @@ Settings → גיבויים (`/settings/backups`, admin): the whole database (th
 - A backup is a consistent snapshot (a `REPEATABLE READ, READ ONLY` transaction). A restore truncates every table, loads them parents-first with user triggers off (rows come back as they were; foreign keys are still checked) and resets the sequences. A backup from an older schema revision restores into the columns both have (new columns take their defaults); one from a newer revision is refused.
 - Where: `BACKUP_DIR` (default `DATA_DIR/backups`, i.e. the `appdata` volume; better a separate disk or mount in production). Automatic: every day from 02:30 Israel time (the scheduler thread; advisory lock across workers; `BACKUPS_ENABLED=false` turns it off), keeping the newest 14 automatic and 5 `before-restore` backups; manual and uploaded ones stay until deleted. Copying backups off the server is the operators' job (download).
 
+
+### 4.17 Phone book (ספר טלפונים) — Phase 2 (implemented)
+Screen `/phonebook` (nav "ספר טלפונים", every role): every active person and general line, grouped by unit, with the phone and red phone in their own columns. A click on a number copies it (the workstations have no dialer). On top, who is on shift right now with their numbers. Search by name, rank, position, unit or any part of a number (dashes and spaces ignored); show all / operators / other people / approvers / lines; a unit filter; Excel export and a print view.
+
+- People got an optional unit (`people.unit_id`) and position (`people.position`, תפקיד), migration 0012.
+- **Lines that are not people** (call centers, duty desks, general numbers): table `contacts` (migration 0012), descriptor tab "מוקדים ומספרים" (`/descriptors/contacts`, API `/api/contacts`, `register_crud`): name, unit (optional), phone, red phone (at least one of the two: 422 `contact_number_required`), notes. Audited; in the global search.
+- `GET /api/phonebook` (`backend/app/api/phonebook.py`): the active people and contacts, each with `approver_units` (the active approving units the person is the contact for) and `on_shift` (the names of the active shifts they are assigned to). The screen filters in the browser. Editors get a pencil to the record in the descriptors.
+
+### 4.18 Record timeline (ציר זמן) — Phase 2 (implemented)
+A "ציר זמן" tab in the drawer of every site and piece of equipment (between the details and the field-by-field history): everything that happened there over the last 30 / 90 / 365 days, newest first, by month, each linking to its record.
+
+- Site: incidents opened / closed, works at the site (planned ones on top, marked) and their outages, operations log entries linked to the site. Figures: incidents opened, open now, median time to close, works, outage hours (approved / in progress / done, up to now), log entries.
+- Equipment: the same incidents and log entries, plus every up / down change (who, from `audit_log`), a status strip over the period (green up / red down, to scale), the current status and since when. Figures: availability (1 − down time / observed time), downs, hours down.
+- `GET /api/timeline/{sites|equipment}/{id}?days=` (`backend/app/api/timeline.py`, 1–3650 days, default 90), computed live; UI `components/entity/TimelineTab.tsx`, added through `EntityConfig.tabs`.
+
 ---
 
 ## 5. Data Model Summary
@@ -421,7 +438,7 @@ people, users (role), units, sites, equipment_types, equipment, platforms, super
 approvers, outage_types, approval_rules,
 shift_schemes, shift_types, shifts, shift_assignments, shift_constraints, schedule_rules,
 works, work_sites, work_outages, work_approvals,
-incidents, incident_updates, log_entries,
+incidents, incident_updates, log_entries, contacts,
 order_templates, orders,
 handovers, handover_items, map_settings,
 audit_log

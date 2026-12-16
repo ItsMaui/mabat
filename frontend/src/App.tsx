@@ -5,6 +5,7 @@ import { MapPage } from "./pages/map/MapPage";
 import { ReportsPage } from "./pages/reports/ReportsPage";
 import { WallPage } from "./pages/wall/WallPage";
 import { LogPage } from "./pages/log/LogPage";
+import { PhonebookPage } from "./pages/phonebook/PhonebookPage";
 import { BackupsPage } from "./pages/settings/BackupsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { IncidentsPage } from "./pages/incidents/IncidentsPage";
@@ -33,6 +34,7 @@ import {
   IconMap2,
   IconChartBar,
   IconNotebook,
+  IconAddressBook,
 } from "@tabler/icons-react";
 
 export const NAV = [
@@ -43,6 +45,7 @@ export const NAV = [
   { path: "/shifts", icon: IconCalendarWeek, label: he.nav.shifts },
   { path: "/log", icon: IconNotebook, label: he.nav.log },
   { path: "/handover", icon: IconArrowsExchange, label: he.nav.handover },
+  { path: "/phonebook", icon: IconAddressBook, label: he.nav.phonebook },
   { path: "/descriptors", icon: IconDatabase, label: he.nav.descriptors },
   { path: "/map", icon: IconMap2, label: he.nav.map },
   { path: "/reports", icon: IconChartBar, label: he.nav.reports },
@@ -82,6 +85,7 @@ export function App() {
         <Route path="/incidents" element={<IncidentsPage />} />
         <Route path="/handover" element={<HandoverPage />} />
         <Route path="/log" element={<LogPage />} />
+        <Route path="/phonebook" element={<PhonebookPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/map" element={<MapPage />} />
         <Route path="/reports" element={<ReportsPage />} />

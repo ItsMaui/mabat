@@ -61,3 +61,7 @@ export const fmtDayShort = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
 export const fmtDay = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 const dayWeekdayFmt = new Intl.DateTimeFormat("he-IL", { weekday: "long", timeZone: "UTC" });
 export const fmtDayWeekday = (s: string) => dayWeekdayFmt.format(new Date(`${s}T12:00:00Z`));
+
+const monthFmt = new Intl.DateTimeFormat("he-IL", { timeZone: "UTC", month: "long", year: "numeric" });
+/** "YYYY-MM" → "דצמבר 2026". */
+export const fmtMonth = (ym: string) => monthFmt.format(new Date(`${ym}-15T12:00:00Z`));

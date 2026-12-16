@@ -15,6 +15,7 @@ import type {
 } from "../../api";
 import type { EntityConfig } from "../../components/entity/EntityPage";
 import { OperatorAvatar } from "../../components/OperatorAvatar";
+import { TimelineTab } from "../../components/entity/TimelineTab";
 import { leastUsedColor, OPERATOR_COLORS } from "../../colors";
 import { fmtDateTime } from "../../format";
 import { he } from "../../he";
@@ -198,6 +199,7 @@ export function useSitesConfig(canWrite: boolean): EntityConfig<Site> {
       { key: "grid_ref", kind: "grid", required: true },
     ],
     initial: (s) => ({ name: s?.name ?? "", unit_id: s?.unit_id ?? null, grid_ref: s?.grid_ref ?? "" }),
+    tabs: [{ value: "timeline", label: he.timeline.tab, render: (s) => <TimelineTab kind="sites" id={s.id} /> }],
   };
 }
 
@@ -256,6 +258,7 @@ export function useEquipmentConfig(canWrite: boolean): EntityConfig<Equipment> {
       unit_id: e?.unit_id ?? null,
       grid_ref: e?.grid_ref ?? "",
     }),
+    tabs: [{ value: "timeline", label: he.timeline.tab, render: (e) => <TimelineTab kind="equipment" id={e.id} /> }],
   };
 }
 

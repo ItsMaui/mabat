@@ -178,7 +178,7 @@ def timeline(kind: Literal["sites", "equipment"], record_id: uuid.UUID, _: Curre
         for w in works:
             start, end = _work_window(w)
             ws = next((s for s in w.sites if s.site_id == record_id), None)
-            climb = f"{ws.climb_height_m:g}" if ws and ws.has_climbing and ws.climb_height_m else None
+            climb = f"{float(ws.climb_height_m):g}" if ws and ws.has_climbing and ws.climb_height_m else None
             events.append(Event(at=start, end=end, type="work", title=w.purpose,
                                 detail=climb, status=w.status, ref_kind="works", ref_id=w.id,
                                 by=w.executor.full_name))

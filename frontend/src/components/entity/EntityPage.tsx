@@ -83,6 +83,8 @@ export interface EntityConfig<T extends Row> {
   /** Extra section under the edit form (e.g. photo upload). */
   extra?: (row: T) => ReactNode;
   headerExtra?: ReactNode;
+  /** Extra drawer tabs for an existing record, between the details and the history (e.g. the timeline). */
+  tabs?: { value: string; label: string; render: (row: T) => ReactNode }[];
   /** Overview above the list (e.g. counts), from the active rows; it may set the list's filters. */
   summary?: (ctx: SummaryContext<T>) => ReactNode;
 }
@@ -324,6 +326,11 @@ function EntityEditor<T extends Row>({
     <Tabs defaultValue="details">
       <Tabs.List mb="md">
         <Tabs.Tab value="details">{he.common.details}</Tabs.Tab>
+        {config.tabs?.map((t) => (
+          <Tabs.Tab key={t.value} value={t.value}>
+            {t.label}
+          </Tabs.Tab>
+        ))}
         <Tabs.Tab value="history">{he.common.history}</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="details">
@@ -332,6 +339,11 @@ function EntityEditor<T extends Row>({
           {config.extra?.(editing)}
         </Stack>
       </Tabs.Panel>
+      {config.tabs?.map((t) => (
+        <Tabs.Panel key={t.value} value={t.value}>
+          {t.render(editing)}
+        </Tabs.Panel>
+      ))}
       <Tabs.Panel value="history">
         <HistoryTab entityType={config.auditType} entityId={editing.id} />
       </Tabs.Panel>

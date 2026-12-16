@@ -1,0 +1,215 @@
+/* Phone book: the numbers are the content, so they sit in their own aligned columns and read at a glance. */
+.search {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+
+/* who is on shift right now: the sun marks "now", as in the top bar and the dashboard */
+.duty {
+  padding: 12px 14px 14px;
+  background: var(--mb-sun-soft);
+  border: 1px solid color-mix(in srgb, var(--mb-sun) 35%, transparent);
+  border-radius: 12px;
+}
+.dutyTitle {
+  margin: 0 0 10px;
+  font: 600 14px/1.2 Rubik, sans-serif;
+  color: var(--mb-sun-ink);
+}
+.dutyList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dutyCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
+  border-radius: 10px;
+  min-width: 260px;
+}
+.dutyCard .names {
+  flex: 1;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.group {
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
+  border-radius: 12px;
+  box-shadow: var(--mb-shadow);
+  overflow: hidden;
+  break-inside: avoid;
+}
+.groupHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding: 11px 16px;
+  font: 600 15px/1.2 Rubik, sans-serif;
+  color: var(--mb-ink);
+  background: var(--mb-surface-2);
+  border-block-end: 1px solid var(--mb-line);
+}
+.groupCount {
+  font: 400 13px/1 Assistant, sans-serif;
+  color: var(--mb-muted);
+}
+
+/* name | tags | phone | red phone | edit */
+.row,
+.colHead {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.4fr) minmax(0, 1fr) 170px 120px 40px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+}
+.colHead {
+  padding-block: 6px;
+  font: 500 12px/1.2 Rubik, sans-serif;
+  color: var(--mb-muted);
+  border-block-end: 1px solid var(--mb-line);
+}
+.row + .row {
+  border-block-start: 1px solid var(--mb-line);
+}
+.row:hover {
+  background: var(--mb-surface-2);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.names {
+  min-width: 0;
+}
+.name {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--mb-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank {
+  font-weight: 400;
+  color: var(--mb-ink-2);
+  margin-inline-end: 5px;
+}
+.sub {
+  font-size: 13px;
+  color: var(--mb-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lineIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 8px;
+  color: var(--mb-ink-2);
+  background: var(--mb-sunk);
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.onShift {
+  color: var(--mb-ink);
+}
+
+.number {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font: 500 15px/1.2 Rubik, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--mb-ink);
+  transition: background 100ms;
+}
+.number:hover {
+  background: var(--mb-sunk);
+}
+.number:focus-visible {
+  outline: 2px solid var(--mantine-color-night-5);
+  outline-offset: 1px;
+}
+.number svg {
+  color: var(--mb-muted);
+}
+.number[data-red] {
+  color: var(--mantine-color-red-7);
+}
+.number[data-red] svg {
+  color: var(--mantine-color-red-6);
+}
+:global([data-mantine-color-scheme="dark"]) .number[data-red] {
+  color: var(--mantine-color-red-4);
+}
+.noNumber {
+  color: var(--mb-line-2);
+  padding-inline: 8px;
+}
+.edit {
+  justify-self: end;
+}
+
+.empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--mb-muted);
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
+  border-radius: 12px;
+}
+
+@media (max-width: 900px) {
+  .row,
+  .colHead {
+    grid-template-columns: 1fr auto auto;
+  }
+  .tags,
+  .edit,
+  .colHead span:nth-child(2),
+  .colHead span:nth-child(5) {
+    display: none;
+  }
+}
+
+@media print {
+  .noPrint,
+  .edit,
+  .duty {
+    display: none !important;
+  }
+  .group {
+    box-shadow: none;
+    border-color: #999;
+  }
+  .row,
+  .colHead {
+    padding-block: 4px;
+  }
+  .number svg {
+    display: none;
+  }
+}
