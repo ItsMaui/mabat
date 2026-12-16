@@ -153,3 +153,11 @@
 .wrap :global(.leaflet-container) {
   font-family: inherit;
 }
+/* Leaflet positions its panes' children from the left; under the page's RTL an absolutely placed
+   tooltip would start from the right and show shifted by its own width. The map runs LTR, the text RTL. */
+.map {
+  direction: ltr;
+}
+.wrap :global(.leaflet-tooltip) {
+  direction: rtl;
+}
