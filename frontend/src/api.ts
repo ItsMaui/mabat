@@ -202,6 +202,36 @@ export interface Board {
   missing_days: string[];
 }
 
+export interface ScheduleRules {
+  operators_per_shift: number;
+  min_rest_hours: number;
+  max_shifts_per_week: number;
+  max_nights_per_week: number;
+  max_hours_per_week: number;
+}
+export type PlanMode = "fill" | "replace";
+export interface PlannedShift {
+  shift_id: string;
+  operators: PersonBrief[];
+  changed: boolean;
+  locked: boolean;
+  unfilled: number;
+}
+export interface PlanLoad {
+  person: PersonBrief;
+  shifts: number;
+  hours: number;
+  nights: number;
+  weekend: number;
+}
+export interface Plan {
+  status: "optimal" | "feasible" | "infeasible";
+  week_start: string;
+  rules: ScheduleRules;
+  shifts: PlannedShift[];
+  load: PlanLoad[];
+}
+
 export type Resolution = "keep" | "replace" | "move";
 export interface DayConflict {
   shift_id: string;

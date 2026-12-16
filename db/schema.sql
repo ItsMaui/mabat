@@ -181,6 +181,18 @@ CREATE TABLE shift_constraints (                  -- אילוצים
     CHECK (ends_at > starts_at)
 );
 
+-- Rule set of the automatic weekly schedule (phase 2, app/scheduling.py). A single row (id = 1).
+CREATE TABLE schedule_rules (
+    id                  SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    operators_per_shift SMALLINT NOT NULL DEFAULT 2  CHECK (operators_per_shift BETWEEN 1 AND 10),
+    min_rest_hours      SMALLINT NOT NULL DEFAULT 8  CHECK (min_rest_hours BETWEEN 0 AND 48),
+    max_shifts_per_week SMALLINT NOT NULL DEFAULT 5  CHECK (max_shifts_per_week BETWEEN 1 AND 21),
+    max_nights_per_week SMALLINT NOT NULL DEFAULT 2  CHECK (max_nights_per_week BETWEEN 0 AND 7),
+    max_hours_per_week  SMALLINT NOT NULL DEFAULT 48 CHECK (max_hours_per_week BETWEEN 8 AND 168),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO schedule_rules DEFAULT VALUES;
+
 -- ---------------------------------------------------------------------
 -- 7. WORKS (עבודות ופעילויות)
 -- ---------------------------------------------------------------------
@@ -443,14 +455,14 @@ BEGIN
         'works','work_sites','work_outages','work_approvals',
         'incidents','incident_updates',
         'order_templates','orders',
-        'handovers','handover_items'
+        'handovers','handover_items','schedule_rules'
     ] LOOP
         EXECUTE format(
             'CREATE TRIGGER trg_audit_%1$s AFTER INSERT OR UPDATE OR DELETE ON %1$I
              FOR EACH ROW EXECUTE FUNCTION audit_trigger();', t);
     END LOOP;
 
-    FOREACH t IN ARRAY ARRAY['people','sites','equipment','works','orders'] LOOP
+    FOREACH t IN ARRAY ARRAY['people','sites','equipment','works','orders','schedule_rules'] LOOP
         EXECUTE format(
             'CREATE TRIGGER trg_touch_%1$s BEFORE UPDATE ON %1$I
              FOR EACH ROW EXECUTE FUNCTION touch_updated_at();', t);

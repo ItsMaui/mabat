@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from sqlalchemy import text
 
 from app import errors, scheduler
-from app.api import audit, auth, dashboard, descriptors, handovers, incidents, orders, people, settings_api, shift_board, shifts, works
+from app.api import audit, auth, dashboard, descriptors, handovers, incidents, orders, people, schedule, settings_api, shift_board, shifts, works
 from app.config import settings
 from app.db import engine
 from app.lock import enforce_lock
@@ -24,6 +24,7 @@ app = FastAPI(title="MABAT API", docs_url="/api/docs", openapi_url="/api/openapi
 api = APIRouter(prefix="/api", dependencies=[Depends(enforce_lock)])
 api.include_router(auth.router)
 api.include_router(shifts.router)
+api.include_router(schedule.router)
 api.include_router(shift_board.router)
 api.include_router(shift_board.constraints_router)
 api.include_router(people.router)

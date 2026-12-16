@@ -11,7 +11,8 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("ALTER TABLE handover_items ADD COLUMN kind TEXT NOT NULL DEFAULT 'note'")
+    # IF NOT EXISTS: a fresh install gets the column from db/schema.sql (0001)
+    op.execute("ALTER TABLE handover_items ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'note'")
     op.execute("ALTER TABLE handover_items ALTER COLUMN kind DROP DEFAULT")
 
 

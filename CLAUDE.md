@@ -191,7 +191,14 @@ Managed in settings. No code changes needed when rules change.
 - Constraint submission: per person (operators only), date-time range + reason; editable and deletable. The UI sends naive `YYYY-MM-DDTHH:MM`, which the server reads as Israel time.
 - Weekly load panel: shifts and hours per operator.
 - Current shift is derived from `now()` and shown in top bar.
-- Phase 2: rule set (min rest, max nights, etc.) + automatic optimal weekly schedule (OR-Tools CP-SAT) respecting constraints.
+- **Automatic weekly schedule** (phase 2, implemented): rule set + optimal schedule with OR-Tools CP-SAT, respecting constraints (below).
+
+**Automatic schedule — implementation notes**
+- Rules: table `schedule_rules` (one row, migration 0006): operators per shift, minimum rest between shifts (hours), max shifts / nights / hours per operator per week. `GET /api/schedule-rules` (everyone), `PUT` (admin). A night shift covers 03:00; a weekend shift starts Friday from 14:00 or on Saturday.
+- Engine `backend/app/scheduling.py: plan_week(week_start, mode)`. Hard: active shift operators only; no overlapping shifts and at least `min_rest_hours` between two shifts of one operator (also against the shifts 2 days before / after the week); a constraint (אילוץ) blocks every shift it overlaps; the weekly caps. Soft, by weight: fill every seat, then fairness (max − min of hours, nights, weekend shifts, shift count among the operators), then — in `replace` mode — as few changes as possible. Modes: `fill` keeps today's assignments and only fills empty seats; `replace` re-plans every shift that has not started. Started shifts and shifts with a handover are never touched; their operators count toward the caps (a cap can then be exceeded; the UI flags it). One solver worker and a deterministic time budget: the same input always gives the same schedule (about 1 s a week).
+- API: `POST /api/shifts/auto/preview {week_start, mode}` → per shift the proposed operators, `changed`, `locked`, `unfilled` seats, plus per-operator load (shifts, hours, nights, weekend). Nothing is saved. `POST /api/shifts/auto/apply {week_start, assignments}` writes the shifts that differ in one transaction (audited as ordinary assignments); a locked shift → 409 `shift_locked`, an overlap → 409 `assignment_overlap`.
+- Screen: "שיבוץ אוטומטי" on the shift board opens a panel (mode, rules, admin edits them); the computed plan is shown on the board itself (proposed cells outlined, empty seats marked) until it is saved or discarded.
+- Migrations after 0001 must be idempotent: a fresh install runs 0001 = the current `db/schema.sql`, then every later migration on top.
 
 ### 4.5 Handover Report (דו"ח חפיפה) — MVP, key feature
 
@@ -277,7 +284,7 @@ See `db/schema.sql` for full DDL. Tables:
 ```
 people, users, units, sites, equipment_types, equipment,
 approvers, outage_types, approval_rules,
-shift_schemes, shift_types, shifts, shift_assignments, shift_constraints,
+shift_schemes, shift_types, shifts, shift_assignments, shift_constraints, schedule_rules,
 works, work_sites, work_outages, work_approvals,
 incidents, incident_updates,
 order_templates, orders,

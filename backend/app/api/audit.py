@@ -19,7 +19,7 @@ AUDITED_TABLES = {
     "people", "users", "units", "sites", "equipment_types", "equipment", "approvers", "outage_types",
     "approval_rules", "shift_schemes", "shift_types", "shifts", "shift_assignments", "shift_constraints",
     "works", "work_sites", "work_outages", "work_approvals", "incidents", "incident_updates",
-    "order_templates", "orders", "handovers", "handover_items",
+    "order_templates", "orders", "handovers", "handover_items", "schedule_rules",
 }
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 

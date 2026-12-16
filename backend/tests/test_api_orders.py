@@ -66,8 +66,10 @@ def test_template_editing_is_admin_only_and_validated(client):
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
-def test_template_logos(client):
+def test_template_logos(client, conn):
     login(client)
+    # start without logos, whatever the dev DB holds (rolled back after the test)
+    conn.exec_driver_sql("UPDATE order_templates SET schema = schema - 'logos'")
     t = _template(client)
     assert t["logos"] == {"right": None, "left": None}
 

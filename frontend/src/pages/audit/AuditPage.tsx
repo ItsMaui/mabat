@@ -32,6 +32,7 @@ const LINKS: Record<string, { path: string; open?: boolean }> = {
   users: { path: "/settings/users", open: true },
   shift_schemes: { path: "/settings/shift-types" },
   shift_types: { path: "/settings/shift-types" },
+  schedule_rules: { path: "/shifts" },
 };
 
 const NAME_FIELDS = ["name", "full_name", "purpose", "description", "title", "username"];
@@ -39,6 +40,7 @@ const NAME_FIELDS = ["name", "full_name", "purpose", "description", "title", "us
 /** The record's name: live label from the server, else what the entry itself carries (deleted rows). */
 function recordName(e: LogEntry): string | null {
   if (e.record_label) return e.record_label;
+  if (e.record_type === "schedule_rules") return he.schedule.rules; // a single row, no name
   if (e.entity_type !== e.record_type) return null;
   for (const f of NAME_FIELDS) {
     const v = e.changes?.[f];

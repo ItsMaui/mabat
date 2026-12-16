@@ -348,3 +348,14 @@ class Order(Base):
 
     template: Mapped[OrderTemplate] = relationship(lazy="joined")
     creator: Mapped[User | None] = relationship(lazy="joined")
+
+
+class ScheduleRules(Base):
+    __tablename__ = "schedule_rules"
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, server_default="1")
+    operators_per_shift: Mapped[int] = mapped_column(SmallInteger)
+    min_rest_hours: Mapped[int] = mapped_column(SmallInteger)
+    max_shifts_per_week: Mapped[int] = mapped_column(SmallInteger)
+    max_nights_per_week: Mapped[int] = mapped_column(SmallInteger)
+    max_hours_per_week: Mapped[int] = mapped_column(SmallInteger)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))

@@ -23,6 +23,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconPlus,
+  IconWand,
 } from "@tabler/icons-react";
 import {
   api,
@@ -31,6 +32,8 @@ import {
   type BoardColumn,
   type BoardShift,
   type Constraint,
+  type Plan,
+  type PlannedShift,
   type ShiftScheme,
 } from "../../api";
 import { OperatorAvatar } from "../../components/OperatorAvatar";
@@ -47,6 +50,7 @@ import {
 import { he } from "../../he";
 import { toOptions, useList } from "../../hooks";
 import { AssignModal } from "./AssignModal";
+import { AutoPlanPanel, boardWithPlan, planIndex } from "./AutoPlan";
 import { ConstraintModal } from "./ConstraintModal";
 import { DaySchemeMenu } from "./DaySchemeMenu";
 import { sunTimes } from "../../sun";
@@ -55,13 +59,24 @@ import classes from "./ShiftsPage.module.css";
 const hhmm = (t: string) => t.slice(0, 5);
 
 export function ShiftsPage() {
-  const [weekStart, setWeekStart] = useState<string | null>(null); // null = current week
-  const { data: board, isLoading } = useQuery({
+  const [weekStart, setWeekStartRaw] = useState<string | null>(null); // null = current week
+  const [planOpen, setPlanOpen] = useState(false);
+  const [plan, setPlan] = useState<Plan | null>(null); // a computed schedule shown on the board, not saved yet
+  const setWeekStart = (w: string | null) => {
+    setWeekStartRaw(w);
+    setPlan(null);
+  };
+  const { data: realBoard, isLoading } = useQuery({
     queryKey: ["shifts", "week", weekStart],
     queryFn: () =>
       api<Board>(`/shifts/week${weekStart ? `?start=${weekStart}` : ""}`),
     refetchInterval: 60_000,
   });
+  const preview = useMemo(() => planIndex(plan), [plan]);
+  const board = useMemo(
+    () => (realBoard && plan && plan.week_start === realBoard.week_start ? boardWithPlan(realBoard, plan) : realBoard),
+    [realBoard, plan],
+  );
   const [assigning, setAssigning] = useState<{
     shift: BoardShift;
     column: BoardColumn;
@@ -96,6 +111,17 @@ export function ShiftsPage() {
           </span>
         </Text>
         <div className={classes.controls}>
+          {!planOpen && board.shifts.length > 0 && (
+            <Button
+              variant="light"
+              color="grape"
+              h={36}
+              leftSection={<IconWand size={16} />}
+              onClick={() => setPlanOpen(true)}
+            >
+              {he.schedule.open}
+            </Button>
+          )}
           <Tooltip label={he.shifts.prevWeek}>
             <ActionIcon variant="default" size={36} onClick={() => go(-7)} aria-label={he.shifts.prevWeek}>
               <IconChevronRight size={18} />
@@ -114,13 +140,19 @@ export function ShiftsPage() {
 
       {board.missing_days.length > 0 && <GeneratePanel board={board} />}
 
+      {planOpen && realBoard && (
+        <AutoPlanPanel board={realBoard} plan={plan} onPlan={setPlan} onClose={() => setPlanOpen(false)} />
+      )}
+
       {/* always shown: even an empty week has the per-day scheme menus in its header */}
       <div className={classes.frame}>
+        {preview && <div className={classes.previewBanner}>{he.schedule.previewBanner}</div>}
         <ScrollArea>
           <BoardTable
             board={board}
             today={today}
-            onCell={(shift, column) => setAssigning({ shift, column })}
+            preview={preview}
+            onCell={(shift, column) => !preview && setAssigning({ shift, column })}
           />
         </ScrollArea>
       </div>
@@ -356,10 +388,12 @@ function Daylight({ board, day, isToday, now }: { board: Board; day: string; isT
 function BoardTable({
   board,
   today,
+  preview,
   onCell,
 }: {
   board: Board;
   today: string;
+  preview?: Map<string, PlannedShift>; // a computed schedule: changed shifts and empty seats are marked
   onCell: (s: BoardShift, c: BoardColumn) => void;
 }) {
   const rows = useMemo(() => boardRows(board), [board]);
@@ -456,12 +490,21 @@ function BoardTable({
                     const to = fmtTime(s.ends_at);
                     const ownHours =
                       spanned || from !== hhmm(row.main.start_time) || to !== hhmm(row.main.end_time);
+                    const planned = preview?.get(s.id);
                     return (
                       <UnstyledButton
                         key={s.id}
-                        className={`${classes.cell} ${spanned ? classes.cellFill : ""} ${live ? classes.cellNow : ""} ${isPast ? classes.past : ""}`}
+                        className={`${classes.cell} ${spanned ? classes.cellFill : ""} ${live ? classes.cellNow : ""} ${isPast ? classes.past : ""} ${planned?.changed ? classes.proposed : ""}`}
                         onClick={() => onCell(s, col)}
                       >
+                        {planned && (planned.changed || planned.unfilled > 0) && (
+                          <span className={classes.previewTags}>
+                            {planned.changed && <span className={classes.proposedTag}>{he.schedule.proposed}</span>}
+                            {planned.unfilled > 0 && (
+                              <span className={classes.missingTag}>{he.schedule.missing(planned.unfilled)}</span>
+                            )}
+                          </span>
+                        )}
                         {live && (
                           <span className={classes.nowTag}>
                             {he.shifts.now} · {he.shifts.remaining}{" "}

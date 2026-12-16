@@ -296,3 +296,35 @@
   color: var(--mb-muted);
   font-size: 12.5px;
 }
+
+/* ---------- automatic schedule preview ---------- */
+.proposed {
+  box-shadow: inset 0 0 0 2px var(--mb-dusk);
+  background: color-mix(in srgb, var(--mb-dusk) 7%, transparent);
+}
+.previewTags {
+  display: flex;
+  gap: 6px;
+}
+.proposedTag,
+.missingTag {
+  font: 600 11.5px/1 Rubik, sans-serif;
+  padding: 3px 7px;
+  border-radius: 5px;
+}
+.proposedTag {
+  background: var(--mb-dusk);
+  color: #fff;
+}
+.missingTag {
+  background: var(--mb-warn-bg);
+  color: var(--mb-warn);
+  box-shadow: inset 0 0 0 1px var(--mb-warn-line);
+}
+.previewBanner {
+  padding: 7px 12px;
+  font-size: 13px;
+  color: var(--mb-ink-2);
+  background: color-mix(in srgb, var(--mb-dusk) 12%, var(--mb-surface));
+  border-bottom: 1px solid var(--mb-line);
+}
