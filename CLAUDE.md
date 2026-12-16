@@ -163,6 +163,11 @@ Managed in settings. No code changes needed when rules change.
 - Export to PDF (RTL, print-ready).
 - Phase 2: multiple templates.
 
+**Implementation notes**
+- A template is a list of fields (`order_templates.schema = {"fields": [...]}`, checked by `backend/app/orders.py`): `key`, `label`, `type` (`text` / `date` / `select` / `textarea` / `section`), `required`, `options` (select), `banner` (one select at most: the classification, printed at the top and bottom of every page). Migration 0005 creates the general template (סיווג, תאריך, סימוכין, גורם מוציא, sections מצב / משימה / ביצוע / מנהלה / פיקוד וקשר, תפוצה, חותם). Admins edit it at `/settings/order-templates` (add, remove, reorder fields, live preview); `PUT /api/order-templates/{id}`. Removing a field hides its values in existing orders.
+- API `backend/app/api/orders.py`: `/api/orders` list / get / create / update / delete. `content` keeps only the template's keys, trimmed; a missing required value, a bad date or an option not in the list is a 422 on `content.<key>`. An order's template cannot change.
+- Screens: list `/orders` (search in title and content), form `/orders/new` and `/orders/:id` (with history), paper view `/orders/:id/print` outside the app shell: A4, RTL; the browser prints it or saves it as PDF (no server dependency). Document layout from the template order: leading short fields = header grid, then the title, numbered sections, labelled long texts, trailing short fields = signature (`pages/orders/shared.ts: layout`). The classification sits in the table head and foot, which the browser repeats on each page.
+
 ### 4.4 Shifts (משמרות) — MVP manual
 - Shift types belong to a **shift scheme** (תצורת משמרות). Seeded schemes:
 
@@ -298,7 +303,7 @@ Status: ✅ = done.
 7. ✅ **Handover + lock** — generation job, checklist, middleware lock, skip job, last-2 history.
 8. ✅ **Audit log UI** — entity history tabs + central screen.
 9. ✅ **Dashboard.**
-10. **Orders** — template, form, PDF export.
+10. ✅ **Orders** — template, form, PDF export.
 
 Each step: working end-to-end before moving on.
 
@@ -316,6 +321,6 @@ The operations center uses מבט for a full week for works, incidents, shifts a
 - [x] **Stack confirmation** (section 1).
 - [x] **Shift types:** three schemes (section 4.4).
 - [x] **Handover grace period:** 60 min; draft 30 min before shift end.
-- [ ] **Order template:** exact fields.
+- [ ] **Order template:** exact fields. MVP ships a general template, editable in settings.
 - [ ] **Grid reference format** (needed for phase 2 maps).
 - [ ] **Deployment target** on the IDF network: OS, Docker availability, who approves (אבט"מ).

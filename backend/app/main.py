@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from sqlalchemy import text
 
 from app import errors, scheduler
-from app.api import audit, auth, dashboard, descriptors, handovers, incidents, people, settings_api, shift_board, shifts, works
+from app.api import audit, auth, dashboard, descriptors, handovers, incidents, orders, people, settings_api, shift_board, shifts, works
 from app.config import settings
 from app.db import engine
 from app.lock import enforce_lock
@@ -34,6 +34,7 @@ api.include_router(incidents.router)
 api.include_router(audit.router)
 api.include_router(handovers.router)
 api.include_router(dashboard.router)
+api.include_router(orders.router)
 
 
 @api.get("/health", tags=["meta"])

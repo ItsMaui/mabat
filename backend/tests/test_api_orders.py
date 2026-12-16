@@ -1,0 +1,63 @@
+from tests.conftest import login
+
+
+def _template(client):
+    ts = client.get("/api/order-templates").json()
+    assert ts, "the general template exists"
+    return ts[0]
+
+
+def test_order_crud_and_validation(client):
+    login(client)
+    t = _template(client)
+    keys = {f["key"]: f for f in t["fields"]}
+    assert keys["classification"]["banner"] and keys["mission"]["required"]
+
+    base = {"template_id": t["id"], "title": "פקודת בדיקה"}
+    good = {"classification": "שמור", "date": "2026-12-20", "issuer": "  חמ\"ל דמה ", "mission": "לבדוק",
+            "unknown": "dropped", "reference": ""}
+    r = client.post("/api/orders", json={**base, "content": good})
+    assert r.status_code == 201, r.text
+    o = r.json()
+    assert o["content"] == {"classification": "שמור", "date": "2026-12-20", "issuer": "חמ\"ל דמה", "mission": "לבדוק"}
+    assert o["created_by_name"] and o["template_name"] == t["name"]
+
+    def err(content):
+        r = client.post("/api/orders", json={**base, "content": content})
+        assert r.status_code == 422, r.text
+        return r.json()["detail"]
+
+    assert err({**good, "mission": " "}) == {"code": "required", "field": "content.mission",
+                                              "params": {"name": "משימה"}}
+    assert err({**good, "classification": "לא קיים"})["code"] == "invalid_option"
+    assert err({**good, "date": "2026-02-30"})["code"] == "invalid_date"
+
+    r = client.put(f"/api/orders/{o['id']}", json={**base, "title": "פקודה מעודכנת",
+                                                   "content": {**good, "situation": "מצב חדש"}})
+    assert r.status_code == 200 and r.json()["content"]["situation"] == "מצב חדש"
+    assert o["id"] in [x["id"] for x in client.get("/api/orders").json()]
+    hist = client.get(f"/api/audit/orders/{o['id']}").json()["entries"]
+    assert {e["action"] for e in hist} == {"insert", "update"}
+
+    assert client.delete(f"/api/orders/{o['id']}").status_code == 204
+    assert client.get(f"/api/orders/{o['id']}").status_code == 404
+
+
+def test_template_editing_is_admin_only_and_validated(client):
+    login(client)
+    t = _template(client)
+    fields = t["fields"]
+    body = {"name": t["name"], "fields": [*fields, {"key": "notes", "label": "הערות", "type": "textarea"}]}
+    r = client.put(f"/api/order-templates/{t['id']}", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["fields"][-1]["key"] == "notes"
+
+    dup = {"name": t["name"], "fields": [*fields, fields[0]]}
+    assert client.put(f"/api/order-templates/{t['id']}", json=dup).status_code == 422
+    no_opts = {"name": t["name"], "fields": [{"key": "x", "label": "x", "type": "select"}]}
+    assert client.put(f"/api/order-templates/{t['id']}", json=no_opts).status_code == 422
+
+    client.post("/api/auth/logout")
+    login(client, "noa")
+    assert client.put(f"/api/order-templates/{t['id']}", json=body).status_code == 403
+    assert client.get("/api/order-templates").status_code == 200

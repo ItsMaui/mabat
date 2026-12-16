@@ -327,3 +327,24 @@ class Incident(Base):
     opener: Mapped[User | None] = relationship(lazy="joined")
     updates: Mapped[list[IncidentUpdate]] = relationship(lazy="selectin", cascade="all, delete-orphan",
                                                          order_by=IncidentUpdate.created_at)
+
+
+class OrderTemplate(Base):
+    __tablename__ = "order_templates"
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str] = mapped_column(Text, unique=True)
+    schema: Mapped[dict] = mapped_column(JSONB)
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    id: Mapped[uuid.UUID] = _pk()
+    template_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("order_templates.id"))
+    title: Mapped[str] = mapped_column(Text)
+    content: Mapped[dict] = mapped_column(JSONB)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    template: Mapped[OrderTemplate] = relationship(lazy="joined")
+    creator: Mapped[User | None] = relationship(lazy="joined")

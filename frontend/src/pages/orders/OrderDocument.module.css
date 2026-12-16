@@ -1,0 +1,108 @@
+/* An order on paper: black on white whatever the app's appearance, Assistant text, Rubik headings. */
+.doc {
+  width: 100%;
+  border-collapse: collapse;
+  color: #111;
+  font: 400 15.5px/1.65 Assistant, sans-serif;
+}
+.doc td {
+  padding: 0;
+}
+.banner {
+  text-align: center;
+  font: 700 15px/1 Rubik, sans-serif;
+  letter-spacing: 0.02em;
+  padding: 6px 0;
+}
+thead .banner {
+  margin-block-end: 18px;
+}
+tfoot .banner {
+  margin-block-start: 18px;
+}
+.body {
+  vertical-align: top;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 32px;
+  margin: 0 0 8px;
+  padding-block-end: 14px;
+  border-block-end: 1.5px solid #111;
+}
+.pair {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.pair dt {
+  flex: none;
+  color: #555;
+}
+.pair dt::after {
+  content: ":";
+}
+.pair dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: 22px 0 18px;
+  text-align: center;
+  font: 700 22px/1.3 Rubik, sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1.5px;
+}
+
+.section,
+.block {
+  margin-block-end: 14px;
+  break-inside: avoid-page;
+}
+.section h2,
+.block h3 {
+  margin: 0 0 2px;
+  font: 600 16.5px/1.4 Rubik, sans-serif;
+  break-after: avoid-page;
+}
+.block h3 {
+  font-size: 15.5px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.section p,
+.block p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.section p {
+  padding-inline-start: 22px;
+}
+.blank {
+  color: #888;
+}
+
+/* signature: at the end, on the inline-end side (left in Hebrew) */
+.signature {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 34px 0 0;
+  break-inside: avoid-page;
+}
+.signature .pair dt {
+  display: none;
+}
+.signature .pair:first-child dd {
+  font: 600 16px/1.4 Rubik, sans-serif;
+}
+.signature .pair + .pair dd {
+  font-weight: 400;
+}

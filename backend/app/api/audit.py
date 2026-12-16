@@ -40,6 +40,7 @@ UNION ALL SELECT a.id::text, un.name || ' — ' || p.full_name
           WHERE a.id = ANY(CAST(:ids AS uuid[]))
 UNION ALL SELECT e.id::text, t.name || ' ' || e.serial_number
           FROM equipment e JOIN equipment_types t ON t.id = e.type_id WHERE e.id = ANY(CAST(:ids AS uuid[]))
+UNION ALL SELECT id::text, name FROM order_templates WHERE id = ANY(CAST(:ids AS uuid[]))
 """
 
 

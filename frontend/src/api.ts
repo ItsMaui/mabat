@@ -405,3 +405,29 @@ export interface Dashboard {
   handover_pending: DashboardHandover | null;
   handover_last: DashboardHandover | null;
 }
+
+export type OrderFieldType = "text" | "date" | "select" | "textarea" | "section";
+export interface OrderField {
+  key: string;
+  label: string;
+  type: OrderFieldType;
+  required: boolean;
+  options: string[];
+  banner: boolean;
+}
+export interface OrderTemplate {
+  id: string;
+  name: string;
+  fields: OrderField[];
+  orders_count: number;
+}
+export interface Order {
+  id: string;
+  template_id: string;
+  template_name: string;
+  title: string;
+  content: Record<string, string>;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+}

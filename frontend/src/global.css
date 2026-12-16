@@ -92,3 +92,10 @@ td.tabular,
 th.tabular {
   text-align: right;
 }
+
+/* toasts never reach paper */
+@media print {
+  .mantine-Notifications-root {
+    display: none !important;
+  }
+}

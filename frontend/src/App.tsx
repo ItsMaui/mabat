@@ -7,7 +7,10 @@ import { DashboardPage } from "./pages/dashboard/DashboardPage";
 import { AuditPage } from "./pages/audit/AuditPage";
 import { HandoverPage } from "./pages/handover/HandoverPage";
 import { WorksPage } from "./pages/works/WorksPage";
-import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { OrderEditPage } from "./pages/orders/OrderEditPage";
+import { OrderPrintPage } from "./pages/orders/OrderPrintPage";
+import { OrdersPage } from "./pages/orders/OrdersPage";
+import { OrderTemplatePage } from "./pages/settings/OrderTemplatePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { DescriptorsPage } from "./pages/descriptors/DescriptorsPage";
 import { ShiftsPage } from "./pages/shifts/ShiftsPage";
@@ -40,15 +43,20 @@ export function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route
+        path="/orders/:id/print"
+        element={
+          <RequireAuth>
+            <OrderPrintPage />
+          </RequireAuth>
+        }
+      />
+      <Route
         element={
           <RequireAuth>
             <AppLayout />
           </RequireAuth>
         }
       >
-        {NAV.filter((n) => n.path !== "/descriptors" && n.path !== "/shifts" && n.path !== "/works" && n.path !== "/incidents" && n.path !== "/handover" && n.path !== "/audit" && n.path !== "/").map((n) => (
-          <Route key={n.path} path={n.path} element={<PlaceholderPage title={n.label} />} />
-        ))}
         <Route path="/descriptors/:kind?" element={<DescriptorsPage />} />
         <Route path="/shifts" element={<ShiftsPage />} />
         <Route path="/works" element={<WorksPage />} />
@@ -56,12 +64,14 @@ export function App() {
         <Route path="/handover" element={<HandoverPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/orders" element={<OrdersPage />} />
+        <Route path="/orders/:id" element={<OrderEditPage />} />
         <Route path="/settings" element={<RequireAdmin><Outlet /></RequireAdmin>}>
           <Route path="descriptors" element={<Navigate to="/descriptors" replace />} />
           <Route path="approval-rules" element={<ApprovalRulesPage />} />
           <Route path="shift-types" element={<ShiftSettingsPage />} />
           <Route path="users" element={<UsersPage />} />
-          <Route path="order-templates" element={<PlaceholderPage title={he.settings.orderTemplates} />} />
+          <Route path="order-templates" element={<OrderTemplatePage />} />
         </Route>
         <Route path="/dashboard" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFoundPage />} />

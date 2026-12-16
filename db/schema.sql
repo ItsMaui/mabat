@@ -276,6 +276,8 @@ CREATE TABLE order_templates (
     name            TEXT NOT NULL UNIQUE,
     schema          JSONB NOT NULL                 -- field definitions for the form
 );
+-- schema = {"fields": [{key, label, type: text|date|select|textarea|section, required, options, banner}]}
+-- (validated in backend/app/orders.py). Migration 0005 inserts the general template.
 
 CREATE TABLE orders (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),

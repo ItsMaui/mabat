@@ -9,6 +9,7 @@ All fake users share the password DEV_PASSWORD below.
 """
 import argparse
 import itertools
+import json
 import random
 import sys
 from datetime import date, datetime, time, timedelta
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.config import TZ
 from app.db import SessionLocal
 from app.models import User
+from app.orders import GENERAL_TEMPLATE
 from app.validation import OPERATOR_COLORS
 from app.security import hash_password
 from app.shifts import shift_bounds
@@ -272,6 +274,39 @@ def seed_handovers(session: Session) -> None:
     session.flush()
 
 
+def seed_orders(session: Session) -> None:
+    """The general template (also created by migration 0005) and two example orders. Fake content only."""
+    tid = session.scalar(text("SELECT id FROM order_templates ORDER BY name LIMIT 1"))
+    if tid is None:
+        tid = ins(session, "INSERT INTO order_templates (name, schema) VALUES (:n, CAST(:s AS jsonb))",
+                  n="פקודה כללית", s=json.dumps(GENERAL_TEMPLATE, ensure_ascii=False))
+    admin = session.scalar(text("SELECT id FROM users WHERE username = 'admin'"))
+    today = datetime.now(TZ).date()
+    ORDERS = [
+        ("פקודת היערכות לתרגיל תקשוב", 1, {
+            "classification": "שמור", "reference": "תק-0001", "issuer": "חמ\"ל תקשוב, דמה",
+            "situation": "בשבוע הבא יתקיים תרגיל תקשוב פיקודי (נתוני דמה).",
+            "mission": "להבטיח רציפות תקשוב בכל אתרי הדמה לאורך התרגיל.",
+            "execution": "1. בדיקת גיבויי חשמל באתרי הדמה עד יום ה'.\n2. תגבור משמרת לילה בסמב\"צ נוסף.\n"
+                         "3. דיווח שעתי לחמ\"ל על מצב הקווים.",
+            "logistics": "ציוד גיבוי יינופק ממחסן הדמה.",
+            "command": "מפקד התרגיל: קצין תקשוב דמה. קשר: רשת חמ\"ל ראשית.",
+            "distribution": "יחידת דמה א'\nיחידת דמה ב'\nחמ\"ל תקשוב",
+            "signer": "ישראל ישראלי", "signer_role": "ראש חמ\"ל (דמה)"}),
+        ("נוהל עבודות לילה באתרים", 4, {
+            "classification": "בלמ\"ס", "issuer": "חמ\"ל תקשוב, דמה",
+            "mission": "להסדיר תיאום מראש של עבודות לילה באתרי הדמה.",
+            "execution": "כל עבודת לילה תוזן במערכת עד 12:00 באותו יום ותאושר על ידי הגורמים המאשרים.",
+            "signer": "ישראל ישראלי", "signer_role": "ראש חמ\"ל (דמה)"}),
+    ]
+    for title, ago, content in ORDERS:
+        content = {"date": (today - timedelta(days=ago)).isoformat(), **content}
+        session.execute(text("""INSERT INTO orders (template_id, title, content, created_by, created_at, updated_at)
+                                VALUES (:t, :ti, CAST(:c AS jsonb), :u, :at, :at)"""),
+                        {"t": tid, "ti": title, "c": json.dumps(content, ensure_ascii=False), "u": admin,
+                         "at": datetime.now(TZ) - timedelta(days=ago)})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--reset", action="store_true", help="truncate all tables first (DEV ONLY)")
@@ -287,6 +322,7 @@ def main() -> None:
             sys.exit("Database already has data. Use --reset to wipe it (dev only).")
         seed(session)
         seed_handovers(session)
+        seed_orders(session)
     print(f"Seeded fake data. Login: admin / {DEV_PASSWORD}  (operators: noa, itay, maya, ... same password)")
 
 

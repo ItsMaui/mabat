@@ -49,7 +49,19 @@ function recordName(e: LogEntry): string | null {
 }
 
 function changedCount(e: LogEntry) {
-  return Object.keys(e.changes ?? {}).filter((k) => !HIDDEN.has(k)).length;
+  const c = e.changes ?? {};
+  return Object.keys(c).reduce((n, k) => {
+    if (HIDDEN.has(k)) return n;
+    const v = c[k] as { old?: unknown; new?: unknown } | null;
+    // an order's content counts the keys it changed
+    if (k === "content" && v && typeof v === "object") {
+      const o = (v.old ?? {}) as Record<string, unknown>;
+      const nw = (v.new ?? (("new" in v) ? {} : v)) as Record<string, unknown>;
+      const keys = new Set([...Object.keys(o), ...Object.keys(nw)]);
+      return n + [...keys].filter((x) => JSON.stringify(o[x]) !== JSON.stringify(nw[x])).length;
+    }
+    return n + 1;
+  }, 0);
 }
 
 export function AuditPage() {
