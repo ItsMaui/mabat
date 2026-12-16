@@ -311,7 +311,11 @@ export function MapPage() {
                   <Checkbox
                     size="xs"
                     checked={show[l.kind]}
-                    onChange={(e) => setShow((s) => ({ ...s, [l.kind]: e.currentTarget.checked }))}
+                    onChange={(e) => {
+                      // read now: React clears the event's currentTarget before a state updater runs
+                      const on = e.currentTarget.checked;
+                      setShow((s) => ({ ...s, [l.kind]: on }));
+                    }}
                   />
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                     <span className={`${classes.mk} ${swatch(l.kind)}`} />
