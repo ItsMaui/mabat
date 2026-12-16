@@ -81,6 +81,15 @@ def _outage(o: WorkOutage, w: Work) -> OutageOut:
                      site_names=sorted(s.site.name for s in w.sites), starts_at=o.starts_at, ends_at=o.ends_at)
 
 
+def equipment_down_since():
+    """When each equipment went down: its last status change (or creation) in the audit log."""
+    return (select(func.max(text("a.created_at")))
+            .select_from(text("audit_log a"))
+            .where(text("a.entity_type = 'equipment' AND a.entity_id = equipment.id::text "
+                        "AND (a.action = 'insert' OR a.changes ? 'status')"))
+            .scalar_subquery())
+
+
 @router.get("", response_model=DashboardOut)
 def dashboard(_: CurrentUser, session: DbSession) -> DashboardOut:
     now = datetime.now(TZ)
@@ -104,12 +113,7 @@ def dashboard(_: CurrentUser, session: DbSession) -> DashboardOut:
                                   WorkOutage.starts_at < now + UPCOMING)
                            .order_by(WorkOutage.starts_at)).unique().all()
 
-    # when each down equipment went down: its last status change (or creation) in the audit log
-    down_since = (select(func.max(text("a.created_at")))
-                  .select_from(text("audit_log a"))
-                  .where(text("a.entity_type = 'equipment' AND a.entity_id = equipment.id::text "
-                              "AND (a.action = 'insert' OR a.changes ? 'status')"))
-                  .scalar_subquery())
+    down_since = equipment_down_since()
     down = session.execute(select(Equipment, down_since).where(Equipment.status == "down", Equipment.is_active)
                            .order_by(down_since.asc().nulls_last())).all()
 

@@ -23,6 +23,8 @@ import { notifications } from "@mantine/notifications";
 import { IconPlus, IconSearch } from "@tabler/icons-react";
 import type { Row } from "../../api";
 import { describeError } from "../../errors";
+import { ExportButton } from "../ExportButton";
+import { fmtDateTime } from "../../format";
 import { he } from "../../he";
 import { useCan } from "../../auth";
 import { useList, useSave } from "../../hooks";
@@ -34,6 +36,27 @@ export interface Column<T> {
   label?: string;
   render?: (row: T) => ReactNode;
   width?: number;
+  /** Excel value; default: see cellText */
+  text?: (row: T) => string | number | null;
+}
+
+const ISO_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+/** A column's plain value for the Excel export: `text`, else what `render` shows when it is plain text,
+ *  else the field itself — `x_id` reads `x_name`,
+ *  enums their Hebrew label, booleans yes / no, timestamps DD/MM/YYYY HH:MM. */
+function cellText<T extends Row>(c: Column<T>, row: T): string | number | null {
+  if (c.text) return c.text(row);
+  const shown = c.render?.(row);
+  if (typeof shown === "string" || typeof shown === "number") return shown;
+  const r = row as unknown as Record<string, unknown>;
+  const v = c.key.endsWith("_id") && `${c.key.slice(0, -3)}_name` in r ? r[`${c.key.slice(0, -3)}_name`] : r[c.key];
+  if (v === null || v === undefined) return null;
+  if (typeof v === "boolean") return v ? he.export.yes : he.export.no;
+  if (typeof v === "number") return v;
+  if (typeof v !== "string") return null;
+  if (he.enums[c.key]?.[v]) return he.enums[c.key][v];
+  return ISO_DT.test(v) ? fmtDateTime(v) : v;
 }
 
 export interface Filter<T> {
@@ -100,6 +123,14 @@ export function EntityPage<T extends Row>({ config }: { config: EntityConfig<T> 
         </Group>
         <Group gap="sm">
           {config.headerExtra}
+          <ExportButton
+            name={config.title}
+            rows={visible}
+            cols={[
+              ...config.columns.map((c) => ({ header: c.label ?? he.fields[c.key] ?? c.key, value: (r: T) => cellText(c, r) })),
+              { header: he.fields.status, value: (r: T) => (r.is_active ? he.common.active : he.common.inactive) },
+            ]}
+          />
           {writable && (
             <Button leftSection={<IconPlus size={16} />} onClick={() => setDrawer({ open: true, id: null })}>
               {he.common.newItem(config.singular, config.feminine)}

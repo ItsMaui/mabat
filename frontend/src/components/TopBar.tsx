@@ -2,6 +2,7 @@ import { ActionIcon, Image, Menu, Tooltip } from "@mantine/core";
 import { IconCheck, IconMoon, IconSun, IconSunMoon } from "@tabler/icons-react";
 import { useAppearance, type Appearance } from "../dayNight";
 import { he } from "../he";
+import { AlertsMenu } from "./AlertsMenu";
 import { BrandMark } from "./BrandMark";
 import { CurrentShift } from "./CurrentShift";
 import { LiveClock } from "./LiveClock";
@@ -39,6 +40,7 @@ export function TopBar() {
         <LiveClock />
         <CurrentShift />
         <div className={classes.tools}>
+          <AlertsMenu />
           <AppearanceMenu />
           <SettingsMenu />
           <ReadOnlyBadge />

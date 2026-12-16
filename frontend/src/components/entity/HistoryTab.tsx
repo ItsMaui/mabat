@@ -51,6 +51,18 @@ function rowsOf(entry: AuditEntry): [string, unknown][] {
   return out;
 }
 
+/** The changed fields as plain text lines ("field: old ← new"), for export. */
+export function changesText(entry: AuditEntry, refs: Record<string, string>): string {
+  return rowsOf(entry)
+    .map(([field, v]) => {
+      const label = he.fields[field] ?? field;
+      return entry.action === "update" && isDiffValue(v)
+        ? `${label}: ${formatValue(field, v.old, refs)} ← ${formatValue(field, v.new, refs)}`
+        : `${label}: ${formatValue(field, v, refs)}`;
+    })
+    .join("\n");
+}
+
 export function ChangeRows({
   entry,
   refs,

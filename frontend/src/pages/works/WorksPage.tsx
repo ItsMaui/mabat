@@ -5,8 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { IconPlus, IconStairsUp } from "@tabler/icons-react";
 import { api, type Person, type Site, type Work, type WorkStatus } from "../../api";
+import { ExportButton } from "../../components/ExportButton";
 import { OperatorAvatar } from "../../components/OperatorAvatar";
-import { isoDay } from "../../format";
+import type { XCol } from "../../export";
+import { fmtDateTime, fmtDay, isoDay } from "../../format";
 import { he } from "../../he";
 import { useCan } from "../../auth";
 import { toOptions, useList } from "../../hooks";
@@ -70,15 +72,14 @@ export function WorksPage() {
           {he.works.title}
         </Title>
         {list && <span className={classes.count}>{he.common.rows(list.length)}</span>}
-        {can.edit && (
-          <Button
-            className={classes.newBtn}
-            leftSection={<IconPlus size={18} />}
-            onClick={() => setForm({ open: true, editing: null })}
-          >
-            {he.works.new}
-          </Button>
-        )}
+        <Group gap="sm" className={classes.newBtn}>
+          <ExportButton name={he.works.title} cols={WORK_COLS} rows={list} />
+          {can.edit && (
+            <Button leftSection={<IconPlus size={18} />} onClick={() => setForm({ open: true, editing: null })}>
+              {he.works.new}
+            </Button>
+          )}
+        </Group>
       </div>
 
       <div className={classes.filters}>
@@ -243,3 +244,25 @@ function WorkRow({ work: w, onOpen }: { work: Work; onOpen: () => void }) {
     </tr>
   );
 }
+
+const hm = (t: string) => t.slice(0, 5);
+const WORK_COLS: XCol<Work>[] = [
+  { header: he.works.purpose, value: (w) => w.purpose },
+  { header: he.works.dates, value: (w) => (w.date_from === w.date_to ? fmtDay(w.date_from) : `${fmtDay(w.date_from)}–${fmtDay(w.date_to)}`) },
+  { header: he.works.hours, value: (w) => `${hm(w.time_from)}–${hm(w.time_to)}` },
+  {
+    header: he.works.sites,
+    value: (w) =>
+      w.sites.map((s) => (s.has_climbing ? `${s.site_name} (${he.works.climbing} ${s.climb_height_m ?? ""}מ')` : s.site_name)).join(", "),
+  },
+  {
+    header: he.works.outages,
+    value: (w) => w.outages.map((o) => `${o.outage_type_name} ${fmtDateTime(o.starts_at)}–${fmtDateTime(o.ends_at)}`).join("; "),
+  },
+  { header: he.works.executor, value: (w) => `${w.executor.rank} ${w.executor.full_name}` },
+  { header: he.works.filters.status, value: (w) => he.works.status[w.status] },
+  {
+    header: he.works.approvers,
+    value: (w) => w.approvals.map((a) => `${a.unit_name}: ${he.enums.status[a.status] ?? a.status}`).join(", "),
+  },
+];

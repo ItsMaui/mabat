@@ -488,3 +488,25 @@ export interface Order {
   created_at: string;
   updated_at: string;
 }
+
+export type AlertKind =
+  | "incident_stale"
+  | "chazlash_passed"
+  | "chazlash_soon"
+  | "outage_soon"
+  | "work_unapproved"
+  | "work_rejected"
+  | "equipment_down";
+export interface Alert {
+  id: string;
+  kind: AlertKind;
+  severity: "danger" | "warning";
+  entity_id: string;
+  title: string;
+  detail: string | null;
+  at: string;
+}
+export interface AlertsResponse {
+  now: string;
+  alerts: Alert[];
+}

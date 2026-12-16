@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ActionIcon, Badge, Button, Center, Loader, Menu, ScrollArea, Stack, TextInput, Title, Tooltip } from "@mantine/core";
+import { ActionIcon, Badge, Button, Center, Group, Loader, Menu, ScrollArea, Stack, TextInput, Title, Tooltip } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { IconChevronDown, IconPlus, IconPresentation, IconPrinter, IconSearch } from "@tabler/icons-react";
 import { api, type Order, type OrderTemplate } from "../../api";
@@ -9,11 +9,28 @@ import { he } from "../../he";
 import { useCan } from "../../auth";
 import list from "../works/Works.module.css";
 import { DailyOrderModal } from "./DailyOrderModal";
+import { ExportButton } from "../../components/ExportButton";
+import type { XCol } from "../../export";
 import { bannerOf, dateOf } from "./shared";
 
 export function useOrderTemplates() {
   return useQuery({ queryKey: ["order-templates"], queryFn: () => api<OrderTemplate[]>("/order-templates") });
 }
+
+const orderCols = (byId: Map<string, OrderTemplate>): XCol<Order>[] => [
+  { header: he.orders.orderTitle, value: (o) => o.title, width: 36 },
+  {
+    header: he.orders.date,
+    value: (o) => {
+      const d = dateOf(byId.get(o.template_id), o);
+      return d && /^\d{4}-\d\d-\d\d$/.test(d) ? fmtDay(d) : d;
+    },
+  },
+  { header: he.orders.classification, value: (o) => bannerOf(byId.get(o.template_id), o) },
+  { header: he.orders.template, value: (o) => o.template_name },
+  { header: he.orders.createdBy, value: (o) => o.created_by_name },
+  { header: he.orders.updated, value: (o) => fmtDateTime(o.updated_at) },
+];
 
 export function OrdersPage() {
   const can = useCan();
@@ -40,15 +57,13 @@ export function OrdersPage() {
           {he.orders.title}
         </Title>
         {orders && <span className={list.count}>{he.common.rows(rows.length)}</span>}
-        <Button
-          className={list.newBtn}
-          variant="default"
-          leftSection={<IconPresentation size={18} />}
-          onClick={() => setDaily(true)}
-        >
-          {he.dailyOrder.open}
-        </Button>
-        {can.edit && <NewOrderButton templates={(templates ?? []).filter((t) => t.is_active)} />}
+        <Group gap="sm" className={list.newBtn}>
+          <ExportButton name={he.orders.title} cols={orderCols(byId)} rows={rows} />
+          <Button variant="default" leftSection={<IconPresentation size={18} />} onClick={() => setDaily(true)}>
+            {he.dailyOrder.open}
+          </Button>
+          {can.edit && <NewOrderButton templates={(templates ?? []).filter((t) => t.is_active)} />}
+        </Group>
       </div>
 
       {(orders?.length ?? 0) > 0 && (

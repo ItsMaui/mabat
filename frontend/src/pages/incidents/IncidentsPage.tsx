@@ -6,6 +6,8 @@ import { useSearchParams } from "react-router-dom";
 import { IconPlus } from "@tabler/icons-react";
 import { api, type Equipment, type Incident, type Site } from "../../api";
 import { fmtDateTime, isoDay } from "../../format";
+import { ExportButton } from "../../components/ExportButton";
+import type { XCol } from "../../export";
 import { he } from "../../he";
 import { useCan } from "../../auth";
 import { toOptions, useList } from "../../hooks";
@@ -62,15 +64,14 @@ export function IncidentsPage() {
           {he.incidents.title}
         </Title>
         {rows && <span className={list.count}>{he.common.rows(rows.length)}</span>}
-        {can.edit && (
-          <Button
-            className={list.newBtn}
-            leftSection={<IconPlus size={18} />}
-            onClick={() => setForm({ open: true, editing: null })}
-          >
-            {he.incidents.new}
-          </Button>
-        )}
+        <Group gap="sm" className={list.newBtn}>
+          <ExportButton name={he.incidents.title} cols={INCIDENT_COLS} rows={rows} />
+          {can.edit && (
+            <Button leftSection={<IconPlus size={18} />} onClick={() => setForm({ open: true, editing: null })}>
+              {he.incidents.new}
+            </Button>
+          )}
+        </Group>
       </div>
 
       <div className={list.filters}>
@@ -213,3 +214,15 @@ function IncidentRow({ incident: i, now, onOpen }: { incident: Incident; now: nu
     </tr>
   );
 }
+
+const INCIDENT_COLS: XCol<Incident>[] = [
+  { header: he.incidents.site, value: (i) => i.site?.name },
+  { header: he.incidents.equipment, value: (i) => i.equipment?.name },
+  { header: he.incidents.description, value: (i) => i.description },
+  { header: he.incidents.filters.status, value: (i) => he.incidents.status[i.status] },
+  { header: he.incidents.openedAt, value: (i) => fmtDateTime(i.opened_at) },
+  { header: he.incidents.closedAt, value: (i) => (i.closed_at ? fmtDateTime(i.closed_at) : null) },
+  { header: he.incidents.duration, value: (i) => elapsed(i.opened_at, i.closed_at) },
+  { header: he.incidents.openedBy, value: (i) => i.opened_by_name },
+  { header: he.incidents.lastUpdate, value: (i) => i.last_update?.body },
+];

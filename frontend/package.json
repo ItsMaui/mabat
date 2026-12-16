@@ -24,7 +24,8 @@
     "proj4": "^2.15.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.6"
+    "react-router-dom": "^6.30.6",
+    "write-excel-file": "^4.1.17"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.20",

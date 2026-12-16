@@ -42,7 +42,7 @@ function useRulesConfig(): EntityConfig<ApprovalRule> {
     singular: he.rules.rule,
     canWrite: true,
     columns: [
-      { key: "trigger", render: (r) => <Badge variant="light">{he.enums.trigger[r.trigger]}</Badge> },
+      { key: "trigger", text: (r) => he.enums.trigger[r.trigger], render: (r) => <Badge variant="light">{he.enums.trigger[r.trigger]}</Badge> },
       { key: "target", label: he.rules.target, render: target },
       { key: "approver_id", render: (r) => r.approver_label },
     ],
@@ -111,6 +111,7 @@ function useShiftTypesConfig(): EntityConfig<ShiftType> {
       {
         key: "hours",
         label: he.shiftSettings.hours,
+        text: (t) => `${hhmm(t.start_time)}–${hhmm(t.end_time)}`,
         render: (t) => (
           <Group gap={6}>
             <Text size="sm" className="tabular">
@@ -204,19 +205,20 @@ function useUsersConfig(): EntityConfig<UserAdmin> {
     singular: he.users.user,
     canWrite: true,
     columns: [
-      { key: "username", render: (u) => <span dir="ltr">{u.username}</span> },
+      { key: "username", text: (u) => u.username, render: (u) => <span dir="ltr">{u.username}</span> },
       { key: "person_id", render: (u) => `${u.person_rank} ${u.person_name}` },
       { key: "category", render: (u) => he.enums.category[u.person_category] },
       {
         key: "role",
         label: he.users.role,
+        text: (u) => he.users.roles[u.role],
         render: (u) => (
           <Badge color={ROLE_COLORS[u.role]} variant="light">
             {he.users.roles[u.role]}
           </Badge>
         ),
       },
-      { key: "created_at", label: "נוצר", render: (u) => <span className="tabular">{fmtDateTime(u.created_at)}</span> },
+      { key: "created_at", label: "נוצר", text: (u) => fmtDateTime(u.created_at), render: (u) => <span className="tabular">{fmtDateTime(u.created_at)}</span> },
     ],
     searchText: (u) => `${u.username} ${u.person_name}`,
     fields: (u) =>

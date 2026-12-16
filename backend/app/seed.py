@@ -123,7 +123,7 @@ def seed(session: Session) -> None:
                         {"t": rng.choice(eq_types), "s": f"D-{1000 + i}", "g": fake_grid_ref(),
                          "st": "down" if i % 8 == 0 else "up", "u": rng.choice(units)})
 
-    # --- supernova packages (phase 2) ---------------------------------------
+    # --- supernova packages (phase 2): one חזל"ש already passed, one within the week (alerts) ----
     platforms = [ins(session, "INSERT INTO platforms (name) VALUES (:n)", n=n) for n in PLATFORMS]
     for i in range(12):
         unit = rng.choice(units)
@@ -134,7 +134,8 @@ def seed(session: Session) -> None:
                          "k": f"{rng.randint(1, 40)}" if i % 3 else None, "u": unit,
                          "su": f"פלוגה {rng.choice('אבגד')}'" if i % 2 else None,
                          "o": rng.choice(units) if i % 4 == 0 else unit,
-                         "ch": (datetime.now(TZ) + timedelta(days=rng.randint(1, 30), hours=rng.randint(0, 23))).replace(
+                         "ch": (datetime.now(TZ) + timedelta(days={0: -2, 3: 3}.get(i) or rng.randint(10, 30),
+                                                             hours=rng.randint(0, 23))).replace(
                              minute=0, second=0, microsecond=0) if i % 3 == 0 else None,
                          "perm": i % 2 == 0, "on": i % 5 != 0, "g": fake_grid_ref() if i % 6 else None})
 

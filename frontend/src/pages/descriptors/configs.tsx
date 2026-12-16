@@ -301,19 +301,21 @@ export function useSupernovaConfig(canWrite: boolean): EntityConfig<SupernovaPac
         key: "unit_id",
         label: he.supernova.unit,
         render: (p) => (p.sub_unit ? `${p.unit_name} · ${p.sub_unit}` : p.unit_name),
+        text: (p) => (p.sub_unit ? `${p.unit_name} · ${p.sub_unit}` : p.unit_name),
       },
       { key: "origin_unit_id", render: (p) => p.origin_unit_name ?? "—" },
       { key: "chazlash_at", render: (p) => <Chazlash at={p.chazlash_at} /> },
       {
         key: "is_permanent",
         label: he.supernova.permanence,
+        text: (p) => (p.is_permanent ? he.supernova.permanent : he.supernova.notPermanent),
         render: (p) => (
           <Badge variant="light" color={p.is_permanent ? "night" : "gray"}>
             {p.is_permanent ? he.supernova.permanent : he.supernova.notPermanent}
           </Badge>
         ),
       },
-      { key: "is_on", label: he.supernova.power, render: (p) => <PowerBadge pkg={p} canWrite={canWrite} /> },
+      { key: "is_on", label: he.supernova.power, text: (p) => (p.is_on ? he.supernova.on : he.supernova.off), render: (p) => <PowerBadge pkg={p} canWrite={canWrite} /> },
       { key: "grid_ref", render: (p) => <Ltr>{p.grid_ref}</Ltr> },
     ],
     searchText: (p) =>

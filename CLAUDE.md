@@ -316,6 +316,29 @@ View / edit / approve / admin. Each role can do everything the previous one can.
 - UI: `useCan()` → `{edit, approve, admin}`. A viewer gets no create / edit / status buttons, read-only forms (descriptors, orders), a read-only board (no assigning, generating, scheme menu or auto schedule), a read-only handover, and a "צפייה בלבד" badge in the top bar. Non-approvers see approvals without the controls. Admins pick the role in Settings → Users.
 - Seed: `admin` admin, `noa` / `itay` approvers, the other operators editors, `viewer` read only.
 
+### 4.10 Excel export — Phase 2 (implemented)
+Every list exports to `.xlsx` as shown (after search and filters): an "Excel" button next to the list's title (descriptors and settings through `EntityPage`, works, incidents, orders, the loaded entries of the audit log).
+
+**Implementation notes**
+- Built in the browser (`write-excel-file`, bundled; no server, no network): `frontend/src/export.ts: exportXlsx(name, cols, rows)` — one right-to-left sheet, bold header, column widths from the content, file `<list name> DD-MM-YYYY.xlsx`. `components/ExportButton.tsx` is the button.
+- Columns: `EntityPage` derives the text of each column (`Column.text`, else the cell when it renders plain text, `x_id` → `x_name`, enums, yes/no, date-times); the other lists define `XCol`s (`WORK_COLS`, `INCIDENT_COLS`, `orderCols`, `auditCols`). Dates and times as in the UI (`format.ts`).
+
+### 4.11 Alerts (התראות) — Phase 2 (implemented)
+A bell in the top bar with the number of alerts this user has not seen yet (red when one of them is critical) and the list; a click opens the record (`?open=<id>`).
+
+| kind | when | severity |
+|---|---|---|
+| `incident_stale` | an incident open more than 24 h | critical after 72 h |
+| `chazlash_passed` / `chazlash_soon` | an active supernova package's חזל"ש passed / within 7 days | critical / warning |
+| `outage_soon` | an outage of an approved / in-progress work starting within 2 h | warning |
+| `work_unapproved` | a draft / pending work starting within 24 h | critical once its start passed |
+| `work_rejected` | the same, with a rejected approval | critical |
+| `equipment_down` | active equipment `down` more than 24 h (since, from `audit_log`) | warning |
+
+**Implementation notes**
+- `GET /api/alerts` (any logged-in user; `backend/app/api/alerts.py: compute_alerts`), computed live from the data, nothing stored; thresholds are constants at the top of the file. Each alert: `id` = kind + severity + record (stable, so a change of severity is new), `entity_id` (an outage → its work), `title` / `detail` (data text), `at`. Critical first, then by `at`.
+- UI `components/AlertsMenu.tsx`, polled every 60 s. Seen ids live in the browser (`localStorage`, per username): closing the list or "סימון הכול כנקרא" marks what it showed.
+
 ---
 
 ## 5. Data Model Summary

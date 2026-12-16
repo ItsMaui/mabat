@@ -5,8 +5,10 @@ import { DatePickerInput, type DatesRangeValue } from "@mantine/dates";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { IconChevronDown, IconExternalLink } from "@tabler/icons-react";
 import { api, type LogEntry, type LogFilters, type LogPage } from "../../api";
-import { COLORS, ChangeRows, HIDDEN, ICONS } from "../../components/entity/HistoryTab";
-import { fmtDay, fmtDayWeekday, fmtTime, isoDay, localParts } from "../../format";
+import { COLORS, ChangeRows, HIDDEN, ICONS, changesText } from "../../components/entity/HistoryTab";
+import { ExportButton } from "../../components/ExportButton";
+import type { XCol } from "../../export";
+import { fmtDateTime, fmtDay, fmtDayWeekday, fmtTime, isoDay, localParts } from "../../format";
 import { he } from "../../he";
 import list from "../works/Works.module.css";
 import classes from "./Audit.module.css";
@@ -70,6 +72,23 @@ function changedCount(e: LogEntry) {
   }, 0);
 }
 
+const auditCols = (refs: Record<string, string>): XCol<LogEntry>[] => [
+  { header: he.audit.when, value: (e) => fmtDateTime(e.created_at), width: 17 },
+  { header: he.audit.user, value: (e) => e.user_name ?? he.history.system_user },
+  { header: he.audit.shift, value: (e) => e.shift_label },
+  { header: he.audit.group, value: (e) => he.audit.groups[e.record_type] ?? e.record_type },
+  { header: he.audit.record, value: (e) => recordName(e) },
+  {
+    header: he.audit.action,
+    value: (e) => he.history[e.action] + (e.entity_type !== e.record_type ? ` · ${he.history.entities[e.entity_type] ?? ""}` : ""),
+  },
+  {
+    header: he.audit.details,
+    value: (e) => [e.message && (he.history.messages[e.message] ?? e.message), changesText(e, refs)].filter(Boolean).join("\n"),
+    width: 60,
+  },
+];
+
 export function AuditPage() {
   const [range, setRange] = useState<DatesRangeValue>([null, null]);
   const [groups, setGroups] = useState<string[]>([]);
@@ -126,6 +145,9 @@ export function AuditPage() {
           {he.audit.title}
         </Title>
         {data && <span className={list.count}>{he.audit.shown(entries.length)}</span>}
+        <Group gap="sm" className={list.newBtn}>
+          <ExportButton name={he.audit.title} cols={auditCols(refs)} rows={entries} />
+        </Group>
       </div>
 
       <div className={list.filters}>
