@@ -4,6 +4,38 @@
   gap: 24px;
   align-items: start;
 }
+.logoSlots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.logoSlot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-line);
+  border-radius: 10px;
+}
+/* white like the paper, so the logo shows as it will print */
+.logoBox {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 64px;
+  background: #fff;
+  border: 1px dashed var(--mb-line-2);
+  border-radius: 6px;
+  color: #9aa0b8;
+  overflow: hidden;
+}
+.logoBox img {
+  max-width: 88px;
+  max-height: 56px;
+  object-fit: contain;
+}
 .fields {
   list-style: none;
   margin: 0;

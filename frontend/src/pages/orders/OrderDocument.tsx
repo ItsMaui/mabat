@@ -48,6 +48,12 @@ export function OrderDocument({
       <tbody>
         <tr>
           <td className={classes.body}>
+            {(template.logos.right || template.logos.left) && (
+              <div className={classes.logos}>
+                <span>{template.logos.right && <img src={template.logos.right} alt="" />}</span>
+                <span>{template.logos.left && <img src={template.logos.left} alt="" />}</span>
+              </div>
+            )}
             {blocks.map((b, i) => (
               <Fragment key={i}>
                 {i === titleAt && <h1 className={classes.title}>{title || he.orders.orderTitle}</h1>}

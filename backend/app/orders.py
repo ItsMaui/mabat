@@ -35,7 +35,13 @@ class FieldDef(BaseModel):
         return self
 
 
-class TemplateSchema(BaseModel):
+class Logos(BaseModel):
+    """Fixed images at the top of every order (uploaded by an admin, /api/files/logos/...)."""
+    right: str | None = None
+    left: str | None = None
+
+
+class TemplateFields(BaseModel):
     fields: list[FieldDef] = Field(min_length=1, max_length=60)
 
     @model_validator(mode="after")
@@ -46,6 +52,11 @@ class TemplateSchema(BaseModel):
         if sum(f.banner for f in self.fields) > 1:
             raise ValueError("one banner field at most")
         return self
+
+
+class TemplateSchema(TemplateFields):
+    """What `order_templates.schema` holds."""
+    logos: Logos = Logos()
 
 
 def clean_content(schema: dict, content: dict[str, str | None]) -> dict[str, str]:

@@ -61,3 +61,35 @@ def test_template_editing_is_admin_only_and_validated(client):
     login(client, "noa")
     assert client.put(f"/api/order-templates/{t['id']}", json=body).status_code == 403
     assert client.get("/api/order-templates").status_code == 200
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+def test_template_logos(client):
+    login(client)
+    t = _template(client)
+    assert t["logos"] == {"right": None, "left": None}
+
+    r = client.post(f"/api/order-templates/{t['id']}/logos/right", files={"file": ("a.png", PNG, "image/png")})
+    assert r.status_code == 200, r.text
+    url = r.json()["logos"]["right"]
+    assert url.startswith("/api/files/logos/right_") and r.json()["logos"]["left"] is None
+    assert client.get(url).content == PNG
+
+    # editing the fields keeps the logos
+    r = client.put(f"/api/order-templates/{t['id']}", json={"name": t["name"], "fields": t["fields"]})
+    assert r.json()["logos"]["right"] == url
+
+    bad = client.post(f"/api/order-templates/{t['id']}/logos/left", files={"file": ("a.txt", b"hello", "text/plain")})
+    assert bad.status_code == 415
+    assert client.post(f"/api/order-templates/{t['id']}/logos/top", files={"file": ("a.png", PNG)}).status_code == 422
+
+    r = client.delete(f"/api/order-templates/{t['id']}/logos/right")
+    assert r.json()["logos"]["right"] is None
+    assert client.get(url).status_code == 404
+
+    client.post("/api/auth/logout")
+    login(client, "noa")
+    assert client.post(f"/api/order-templates/{t['id']}/logos/right",
+                       files={"file": ("a.png", PNG, "image/png")}).status_code == 403

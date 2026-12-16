@@ -5,6 +5,7 @@ import {
   Button,
   Center,
   Checkbox,
+  FileButton,
   Group,
   Loader,
   Select,
@@ -17,8 +18,8 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { IconArrowDown, IconArrowUp, IconInfoCircle, IconPlus, IconTrash } from "@tabler/icons-react";
-import { api, type OrderField, type OrderFieldType, type OrderTemplate } from "../../api";
+import { IconArrowDown, IconArrowUp, IconInfoCircle, IconPhoto, IconPlus, IconTrash } from "@tabler/icons-react";
+import { api, del, upload, type OrderField, type OrderFieldType, type OrderTemplate } from "../../api";
 import { describeError } from "../../errors";
 import { he } from "../../he";
 import { OrderDocument } from "../orders/OrderDocument";
@@ -115,6 +116,10 @@ function TemplateEditor({ template }: { template: OrderTemplate }) {
               {he.orderTemplate.removeWarn}
             </Alert>
           )}
+          <LogoSlots template={template} />
+          <Text fw={600} size="sm" mt="xs">
+            {he.orderTemplate.fields}
+          </Text>
           <ol className={classes.fields}>
             {fields.map((f, i) => (
               <li key={f.key} className={classes.field}>
@@ -220,5 +225,64 @@ function TemplateEditor({ template }: { template: OrderTemplate }) {
         </aside>
       </div>
     </Stack>
+  );
+}
+
+function LogoSlots({ template }: { template: OrderTemplate }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = async (side: "right" | "left", file: File | null) => {
+    setBusy(side);
+    try {
+      if (file) await upload<OrderTemplate>(`/order-templates/${template.id}/logos/${side}`, file);
+      else await del<OrderTemplate>(`/order-templates/${template.id}/logos/${side}`);
+      qc.invalidateQueries({ queryKey: ["order-templates"] });
+      notifications.show({ color: "teal", message: he.orderTemplate.logoSaved });
+    } catch (e) {
+      notifications.show({ color: "red", message: describeError(e).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div>
+      <Text fw={600} size="sm">
+        {he.orderTemplate.logos}
+      </Text>
+      <Text size="xs" c="dimmed" mb={6}>
+        {he.orderTemplate.logosHint}
+      </Text>
+      <div className={classes.logoSlots}>
+        {(["right", "left"] as const).map((side) => {
+          const url = template.logos[side];
+          return (
+            <div key={side} className={classes.logoSlot}>
+              <div className={classes.logoBox}>
+                {url ? <img src={url} alt="" /> : <IconPhoto size={26} stroke={1.4} />}
+              </div>
+              <Stack gap={4}>
+                <Text size="sm" fw={500}>
+                  {side === "right" ? he.orderTemplate.logoRight : he.orderTemplate.logoLeft}
+                </Text>
+                <Group gap={4}>
+                  <FileButton onChange={(f) => f && run(side, f)} accept="image/png,image/jpeg,image/webp">
+                    {(props) => (
+                      <Button {...props} size="xs" variant="light" loading={busy === side}>
+                        {url ? he.orderTemplate.replace : he.orderTemplate.upload}
+                      </Button>
+                    )}
+                  </FileButton>
+                  {url && (
+                    <Button size="xs" variant="subtle" color="red" onClick={() => run(side, null)} disabled={busy === side}>
+                      {he.orderTemplate.removeLogo}
+                    </Button>
+                  )}
+                </Group>
+              </Stack>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

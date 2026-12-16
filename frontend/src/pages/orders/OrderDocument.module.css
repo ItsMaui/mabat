@@ -30,6 +30,24 @@ tfoot .bannerRow {
   letter-spacing: 0.04em;
 }
 
+/* fixed logos: one in each top corner (right first in Hebrew), first page only */
+.logos {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-block-end: 16px;
+}
+.logos > span {
+  display: flex;
+  align-items: center;
+  height: 72px;
+}
+.logos img {
+  max-height: 72px;
+  max-width: 180px;
+  object-fit: contain;
+}
+
 /* header details: a ruled strip of cells, label above value */
 .grid {
   display: grid;

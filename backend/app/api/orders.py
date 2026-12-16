@@ -1,28 +1,32 @@
 """Orders (פקודות): created from a template, values in `orders.content`; printed to PDF by the browser."""
 import uuid
 from datetime import datetime
+from typing import Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, File, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.crud import get_or_404
-from app.deps import AuditedSession, CurrentUser, DbSession, require_admin
+from app.deps import AuditedSession, CurrentUser, DbSession, current_user, require_admin
 from app.errors import api_error
 from app.models import Order, OrderTemplate
-from app.orders import TemplateSchema, clean_content
+from app.files import delete_image, save_image, serve_image
+from app.orders import Logos, TemplateFields, TemplateSchema, clean_content
 from app.validation import Name, ShortText
 
 router = APIRouter(tags=["orders"])
 
 
-class TemplateIn(TemplateSchema):
-    """`order_templates.schema` is {"fields": [...]}; the API sends the fields beside the name."""
+class TemplateIn(TemplateFields):
+    """`order_templates.schema` holds the fields and the logos; the API sends them beside the name.
+    Logos change only through their upload endpoints."""
     name: Name
 
 
 class TemplateOut(TemplateIn):
     id: uuid.UUID
+    logos: Logos
     orders_count: int
 
 
@@ -45,7 +49,8 @@ class OrderOut(BaseModel):
 
 def template_out(session, t: OrderTemplate) -> TemplateOut:
     n = len(session.scalars(select(Order.id).where(Order.template_id == t.id)).all())
-    return TemplateOut(id=t.id, name=t.name, fields=TemplateSchema.model_validate(t.schema).fields, orders_count=n)
+    sc = TemplateSchema.model_validate(t.schema)
+    return TemplateOut(id=t.id, name=t.name, fields=sc.fields, logos=sc.logos, orders_count=n)
 
 
 def order_out(o: Order) -> OrderOut:
@@ -71,9 +76,43 @@ def get_template(template_id: uuid.UUID, session: DbSession, _: CurrentUser):
 def update_template(template_id: uuid.UUID, body: TemplateIn, session: AuditedSession):
     t = get_or_404(session, OrderTemplate, template_id)
     t.name = body.name
-    t.schema = TemplateSchema(fields=body.fields).model_dump()
+    t.schema = TemplateSchema(fields=body.fields, logos=TemplateSchema.model_validate(t.schema).logos).model_dump()
     session.commit()
     return template_out(session, t)
+
+
+Side = Literal["right", "left"]
+
+
+def _set_logo(session, t: OrderTemplate, side: str, url: str | None) -> str | None:
+    sc = TemplateSchema.model_validate(t.schema)
+    old = getattr(sc.logos, side)
+    setattr(sc.logos, side, url)
+    t.schema = sc.model_dump()
+    session.commit()
+    return old
+
+
+@router.post("/order-templates/{template_id}/logos/{side}", response_model=TemplateOut,
+             dependencies=[Depends(require_admin)])
+async def upload_logo(template_id: uuid.UUID, side: Side, session: AuditedSession, file: UploadFile = File(...)):
+    t = get_or_404(session, OrderTemplate, template_id)
+    url = await save_image(file, "logos", side, "logo")
+    delete_image(_set_logo(session, t, side, url), "logos")
+    return template_out(session, t)
+
+
+@router.delete("/order-templates/{template_id}/logos/{side}", response_model=TemplateOut,
+               dependencies=[Depends(require_admin)])
+def delete_logo(template_id: uuid.UUID, side: Side, session: AuditedSession):
+    t = get_or_404(session, OrderTemplate, template_id)
+    delete_image(_set_logo(session, t, side, None), "logos")
+    return template_out(session, t)
+
+
+@router.get("/files/logos/{name}", dependencies=[Depends(current_user)])
+def get_logo(name: str):
+    return serve_image("logos", name)
 
 
 # ---------------------------------------------------------------- orders

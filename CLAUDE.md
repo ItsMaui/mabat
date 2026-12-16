@@ -40,7 +40,7 @@ This document is the single source of truth for building the system. Companion f
 - API errors: `{"detail": {"code", "field", "params"?}}` (`params` fill `{name}`-style placeholders); codes map to Hebrew in `he.ts → errors`. DB unique/FK/check violations are translated centrally (`app/errors.py`, constraint → field map).
 - Descriptor CRUD uses `app/crud.py: register_crud` (list/get/create/patch, no hard delete) on the backend and `components/entity/EntityPage` (list, search, filters, drawer with details + history tabs) on the frontend. New descriptor = one `register_crud` call + one `EntityConfig`.
 - Permissions (MVP): descriptors are editable by every user; settings (approval rules, shift types, users) are admin-only (`admin_write=True` / `require_admin`, `RequireAdmin` route guard).
-- Uploaded files (operator photos) live in `DATA_DIR` (docker volume `appdata`), served by `/api/files/photos/<name>` to logged-in users only. Max 2MB, JPG/PNG/WEBP checked by magic bytes.
+- Uploaded files (operator photos, order logos; `app/files.py`) live in `DATA_DIR` (docker volume `appdata`), served by `/api/files/photos/<name>` to logged-in users only. Max 2MB, JPG/PNG/WEBP checked by magic bytes.
 
 ---
 
@@ -165,6 +165,7 @@ Managed in settings. No code changes needed when rules change.
 
 **Implementation notes**
 - A template is a list of fields (`order_templates.schema = {"fields": [...]}`, checked by `backend/app/orders.py`): `key`, `label`, `type` (`text` / `date` / `select` / `textarea` / `section`), `required`, `options` (select), `banner` (one select at most: the classification, printed at the top and bottom of every page). Migration 0005 creates the general template (סיווג, תאריך, סימוכין, גורם מוציא, sections מצב / משימה / ביצוע / מנהלה / פיקוד וקשר, תפוצה, חותם). Admins edit it at `/settings/order-templates` (add, remove, reorder fields, live preview); `PUT /api/order-templates/{id}`. Removing a field hides its values in existing orders.
+- Two fixed logos (top right / top left of the first page) belong to the template: `schema.logos = {right, left}`, uploaded by admins in the template settings (`POST/DELETE /api/order-templates/{id}/logos/{right|left}`, JPG/PNG/WEBP up to 2MB, stored in `DATA_DIR/logos`, served by `/api/files/logos/<name>` to logged-in users). Editing the fields keeps them.
 - API `backend/app/api/orders.py`: `/api/orders` list / get / create / update / delete. `content` keeps only the template's keys, trimmed; a missing required value, a bad date or an option not in the list is a 422 on `content.<key>`. An order's template cannot change.
 - Screens: list `/orders` (search in title and content), form `/orders/new` and `/orders/:id` (with history), paper view `/orders/:id/print` outside the app shell: A4, RTL; the browser prints it or saves it as PDF (no server dependency). Document layout from the template order: leading short fields = header grid, then the title, numbered sections, labelled long texts, trailing short fields = signature (`pages/orders/shared.ts: layout`). The classification sits in the table head and foot, which the browser repeats on each page.
 
