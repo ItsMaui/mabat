@@ -9,6 +9,7 @@ import {
   unitsConfig,
   useApproversConfig,
   useEquipmentConfig,
+  useLuxuryConfig,
   usePeopleConfig,
   useSitesConfig,
   useSupernovaConfig,
@@ -22,6 +23,7 @@ const KINDS = [
   { key: "sites", label: he.descriptors.sites },
   { key: "equipment", label: he.descriptors.equipment },
   { key: "supernova", label: he.descriptors.supernova },
+  { key: "luxury", label: he.descriptors.luxury },
   { key: "approvers", label: he.descriptors.approvers },
   { key: "units", label: he.descriptors.units },
   { key: "equipment-types", label: he.descriptors.equipmentTypes },
@@ -37,6 +39,7 @@ const Units = () => <EntityPage config={unitsConfig(CAN_WRITE)} />;
 const EquipmentTypes = () => <EntityPage config={equipmentTypesConfig(CAN_WRITE)} />;
 const OutageTypes = () => <EntityPage config={outageTypesConfig(CAN_WRITE)} />;
 const Supernova = () => <EntityPage config={useSupernovaConfig(CAN_WRITE)} />;
+const Luxury = () => <EntityPage config={useLuxuryConfig(CAN_WRITE)} />;
 const Platforms = () => <EntityPage config={platformsConfig(CAN_WRITE)} />;
 
 const PAGES: Record<string, () => JSX.Element> = {
@@ -48,6 +51,7 @@ const PAGES: Record<string, () => JSX.Element> = {
   "equipment-types": EquipmentTypes,
   "outage-types": OutageTypes,
   supernova: Supernova,
+  luxury: Luxury,
   platforms: Platforms,
 };
 

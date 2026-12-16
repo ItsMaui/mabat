@@ -176,6 +176,23 @@ class SupernovaPackage(Base):
     origin_unit: Mapped[Unit | None] = relationship(lazy="joined", foreign_keys=[origin_unit_id])
 
 
+
+class LuxuryItem(Base):
+    __tablename__ = "luxury_items"
+    id: Mapped[uuid.UUID] = _pk()
+    platform_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("platforms.id"))
+    location: Mapped[str | None] = mapped_column(Text)
+    unit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("units.id"))
+    sub_unit: Mapped[str | None] = mapped_column(Text)
+    supernova_package_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("supernova_packages.id"))
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+    platform: Mapped[Platform] = relationship(lazy="joined")
+    unit: Mapped[Unit] = relationship(lazy="joined")
+    supernova_package: Mapped[SupernovaPackage | None] = relationship(lazy="joined")
+
 class Approver(Base):
     __tablename__ = "approvers"
     id: Mapped[uuid.UUID] = _pk()

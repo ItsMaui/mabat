@@ -126,6 +126,18 @@ CREATE TABLE supernova_packages (
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE luxury_items (                       -- אמצעי יוקרה
+    id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    platform_id           UUID NOT NULL REFERENCES platforms(id),
+    location              TEXT,                    -- מיקום
+    unit_id               UUID NOT NULL REFERENCES units(id),   -- אחריות
+    sub_unit              TEXT,                    -- תת יחידה
+    supernova_package_id  UUID UNIQUE REFERENCES supernova_packages(id),  -- אנטנת סופרנובה (optional)
+    is_active             BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- ---------------------------------------------------------------------
 -- 5. APPROVERS + APPROVAL RULES (גורמים מאשרים + חוקי אישור)
 -- ---------------------------------------------------------------------
@@ -494,7 +506,7 @@ BEGIN
         'incidents','incident_updates',
         'order_templates','orders',
         'handovers','handover_items','schedule_rules',
-        'platforms','supernova_packages','map_settings'
+        'platforms','supernova_packages','map_settings','luxury_items'
     ] LOOP
         EXECUTE format(
             'CREATE TRIGGER trg_audit_%1$s AFTER INSERT OR UPDATE OR DELETE ON %1$I
@@ -502,7 +514,7 @@ BEGIN
     END LOOP;
 
     FOREACH t IN ARRAY ARRAY['people','sites','equipment','works','orders','schedule_rules',
-                             'supernova_packages','map_settings'] LOOP
+                             'supernova_packages','map_settings','luxury_items'] LOOP
         EXECUTE format(
             'CREATE TRIGGER trg_touch_%1$s BEFORE UPDATE ON %1$I
              FOR EACH ROW EXECUTE FUNCTION touch_updated_at();', t);

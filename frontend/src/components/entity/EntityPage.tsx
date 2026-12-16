@@ -83,6 +83,14 @@ export interface EntityConfig<T extends Row> {
   /** Extra section under the edit form (e.g. photo upload). */
   extra?: (row: T) => ReactNode;
   headerExtra?: ReactNode;
+  /** Overview above the list (e.g. counts), from the active rows; it may set the list's filters. */
+  summary?: (ctx: SummaryContext<T>) => ReactNode;
+}
+
+export interface SummaryContext<T> {
+  rows: T[];
+  filters: Record<string, string | null>;
+  setFilters: (f: Record<string, string | null>) => void;
 }
 
 export function EntityPage<T extends Row>({ config }: { config: EntityConfig<T> }) {
@@ -138,6 +146,13 @@ export function EntityPage<T extends Row>({ config }: { config: EntityConfig<T> 
           )}
         </Group>
       </Group>
+
+      {config.summary && rows &&
+        config.summary({
+          rows: rows.filter((r) => r.is_active),
+          filters: filterValues,
+          setFilters: (f) => setFilterValues((s) => ({ ...s, ...f })),
+        })}
 
       <Group gap="sm" align="end">
         <TextInput

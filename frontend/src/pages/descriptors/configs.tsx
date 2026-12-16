@@ -1,8 +1,10 @@
-import { Badge, Group, Text, Tooltip } from "@mantine/core";
+import { Anchor, Badge, Group, Text, Tooltip } from "@mantine/core";
+import { Link } from "react-router-dom";
 import type {
   Approver,
   Equipment,
   EquipmentType,
+  LuxuryItem,
   OutageType,
   Person,
   Platform,
@@ -16,6 +18,7 @@ import { leastUsedColor, OPERATOR_COLORS } from "../../colors";
 import { fmtDateTime } from "../../format";
 import { he } from "../../he";
 import { toOptions, useList, useSave } from "../../hooks";
+import { LuxurySummary } from "./LuxurySummary";
 import { PhotoSection } from "./PhotoSection";
 
 const enumOptions = (field: string) => Object.entries(he.enums[field]).map(([value, label]) => ({ value, label }));
@@ -360,5 +363,76 @@ export function useSupernovaConfig(canWrite: boolean): EntityConfig<SupernovaPac
       is_permanent: perm === "permanent",
       is_on: power === "on",
     }),
+  };
+}
+
+/** The linked supernova package: a link to its row in the supernova descriptor. */
+function AntennaLink({ item }: { item: LuxuryItem }) {
+  if (!item.supernova_package_id) return <>—</>;
+  return (
+    <Tooltip label={he.luxury.openAntenna}>
+      <Anchor
+        component={Link}
+        to={`/descriptors/supernova?open=${item.supernova_package_id}`}
+        onClick={(e) => e.stopPropagation()}
+        dir="ltr"
+        fw={500}
+      >
+        {item.supernova_package_code}
+      </Anchor>
+    </Tooltip>
+  );
+}
+
+export function useLuxuryConfig(canWrite: boolean): EntityConfig<LuxuryItem> {
+  const { data: units } = useList<Unit>("/units");
+  const { data: platforms } = useList<Platform>("/platforms");
+  const { data: packages } = useList<SupernovaPackage>("/supernova-packages");
+  const { data: items } = useList<LuxuryItem>("/luxury-items");
+  const unitText = (x: LuxuryItem) => (x.sub_unit ? `${x.unit_name} · ${x.sub_unit}` : x.unit_name);
+  return {
+    path: "/luxury-items",
+    auditType: "luxury_items",
+    title: he.descriptors.luxury,
+    singular: he.descriptors.luxuryItem,
+    canWrite,
+    columns: [
+      { key: "platform_id", render: (x) => x.platform_name },
+      { key: "location", render: (x) => x.location ?? "—", text: (x) => x.location },
+      { key: "unit_id", label: he.luxury.unit, render: unitText, text: unitText },
+      { key: "supernova_package_id", label: he.luxury.antenna, render: (x) => <AntennaLink item={x} />, text: (x) => x.supernova_package_code },
+    ],
+    searchText: (x) => [x.platform_name, x.location, x.unit_name, x.sub_unit, x.supernova_package_code].join(" "),
+    filters: [
+      { key: "platform", label: he.fields.platform_id, options: toOptions(platforms, (t) => t.name), get: (x) => x.platform_id },
+      { key: "unit", label: he.luxury.unit, options: toOptions(units, (u) => u.name), get: (x) => x.unit_id },
+    ],
+    summary: (ctx) => <LuxurySummary {...ctx} />,
+    fields: (x) => {
+      // a package is the antenna of one item at most: hide the ones other items use
+      const taken = new Set((items ?? []).filter((i) => i.id !== x?.id).map((i) => i.supernova_package_id));
+      const free = (packages ?? []).filter((p) => !taken.has(p.id));
+      return [
+        { key: "platform_id", kind: "select", required: true, options: toOptions(platforms, (t) => t.name, x?.platform_id) },
+        { key: "location", kind: "text" },
+        { key: "unit_id", label: he.luxury.unit, kind: "select", required: true, options: toOptions(units, (u) => u.name, x?.unit_id) },
+        { key: "sub_unit", label: he.luxury.subUnit, kind: "text" },
+        {
+          key: "supernova_package_id",
+          label: he.luxury.antenna,
+          kind: "select",
+          description: he.luxury.antennaHint,
+          options: toOptions(free, (p) => `${p.package_code} · ${p.platform_name}`, x?.supernova_package_id),
+        },
+      ];
+    },
+    initial: (x) => ({
+      platform_id: x?.platform_id ?? null,
+      location: x?.location ?? "",
+      unit_id: x?.unit_id ?? null,
+      sub_unit: x?.sub_unit ?? "",
+      supernova_package_id: x?.supernova_package_id ?? null,
+    }),
+    toBody: (v) => ({ ...v, location: nullIfEmpty(v.location), sub_unit: nullIfEmpty(v.sub_unit) }),
   };
 }

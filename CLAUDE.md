@@ -111,7 +111,7 @@ Each rule: `trigger` → value → approver to add.
 Managed in settings. No code changes needed when rules change.
 
 ### 3.8 Phase 2 descriptors
-חבילות סופרנובה (implemented), אמצעי יוקרה (fields not defined yet), map view (implemented).
+חבילות סופרנובה (implemented), אמצעי יוקרה (implemented), map view (implemented).
 
 **Supernova packages (חבילות סופרנובה)** — table `supernova_packages` (migration 0009), screen `/descriptors/supernova`, API `/api/supernova-packages` (`register_crud`):
 
@@ -128,6 +128,18 @@ Managed in settings. No code changes needed when rules change.
 | קבוע / לא קבוע | `is_permanent` | |
 | דלוק / כבוי | `is_on` | the list badge toggles it |
 | נ.צ | `grid_ref` | optional; with it the package shows on the map |
+
+**Luxury items (אמצעי יוקרה)** — table `luxury_items` (migration 0010), screen `/descriptors/luxury`, API `/api/luxury-items` (`register_crud`):
+
+| Field | Column | |
+|---|---|---|
+| פלטפורמה | `platform_id` | required, the shared `platforms` list |
+| מיקום | `location` | optional text |
+| אחריות | `unit_id` | required, from units |
+| תת יחידה | `sub_unit` | optional text |
+| אנטנת סופרנובה | `supernova_package_id` | optional; a package is the antenna of one item at most (unique, 409 `unique`); the list links it to the package's row in the supernova descriptor (`?open=<id>`); the form offers only free packages |
+
+Above the list, an overview of the active items (`pages/descriptors/LuxurySummary.tsx`, through `EntityConfig.summary`): a tile per platform with its count (and the total), and a unit × platform table with row and column totals. A click filters the list by platform, unit, or both; the total tile clears it.
 
 **Map (`/map`, nav "מפה")** — Leaflet + proj4, bundled (no CDN). Sites (diamonds), equipment (circles, green up / red down) and supernova packages (squares, green on / gray off) at their נ.צ, converted ITM → WGS84 in the browser (`pages/map/itm.ts`). Layer toggles with counts, search (name / number / נ.צ), a click shows the record with a link to it (`?open=<id>`), the cursor's נ.צ, an ITM grid (1 / 5 / 10 / 20 km by zoom, labelled in km). Records without a valid נ.צ are counted, not shown.
 - Background: the IDF network's tile server, set by an admin on the map page (`map_settings`: `tile_url` with `{z}/{x}/{y}`, `max_zoom`; `GET/PUT /api/map-settings`, 422 `invalid_tile_url`). The browser loads tiles straight from that server. Without one, a bundled outline (Natural Earth coastline, Sea of Galilee, Dead Sea — public domain, `pages/map/region.json`, no borders) and the grid.
@@ -346,7 +358,7 @@ A bell in the top bar with the number of alerts this user has not seen yet (red 
 See `db/schema.sql` for full DDL. Tables:
 
 ```
-people, users (role), units, sites, equipment_types, equipment, platforms, supernova_packages,
+people, users (role), units, sites, equipment_types, equipment, platforms, supernova_packages, luxury_items,
 approvers, outage_types, approval_rules,
 shift_schemes, shift_types, shifts, shift_assignments, shift_constraints, schedule_rules,
 works, work_sites, work_outages, work_approvals,
@@ -395,5 +407,5 @@ The operations center uses מבט for a full week for works, incidents, shifts a
 - [x] **Handover grace period:** 60 min; draft 30 min before shift end.
 - [ ] **Order template:** exact fields. MVP ships a general template, editable in settings.
 - [x] **Grid reference format:** ITM (רשת ישראל החדשה) 6+6 digits; map tiles from a tile server on the IDF network.
-- [ ] **אמצעי יוקרה:** fields to be defined.
+- [x] **אמצעי יוקרה:** platform, location, responsible unit, sub-unit, supernova antenna (section 3.8).
 - [ ] **Deployment target** on the IDF network: OS, Docker availability, who approves (אבט"מ).

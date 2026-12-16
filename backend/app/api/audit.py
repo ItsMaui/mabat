@@ -20,7 +20,7 @@ AUDITED_TABLES = {
     "approval_rules", "shift_schemes", "shift_types", "shifts", "shift_assignments", "shift_constraints",
     "works", "work_sites", "work_outages", "work_approvals", "incidents", "incident_updates",
     "order_templates", "orders", "handovers", "handover_items", "schedule_rules",
-    "platforms", "supernova_packages", "map_settings",
+    "platforms", "supernova_packages", "map_settings", "luxury_items",
 }
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
@@ -43,6 +43,7 @@ UNION ALL SELECT e.id::text, t.name || ' ' || e.serial_number
           FROM equipment e JOIN equipment_types t ON t.id = e.type_id WHERE e.id = ANY(CAST(:ids AS uuid[]))
 UNION ALL SELECT id::text, name FROM order_templates WHERE id = ANY(CAST(:ids AS uuid[]))
 UNION ALL SELECT id::text, name FROM platforms WHERE id = ANY(CAST(:ids AS uuid[]))
+UNION ALL SELECT id::text, package_code FROM supernova_packages WHERE id = ANY(CAST(:ids AS uuid[]))
 """
 
 
@@ -137,6 +138,9 @@ RECORD_LABEL_SQL: dict[str, str] = {
        for t in ("units", "sites", "equipment_types", "outage_types", "shift_schemes", "order_templates",
                  "platforms")},
     "supernova_packages": f"SELECT id::text, package_code FROM supernova_packages WHERE {_IDS}",
+    "luxury_items": f"SELECT x.id::text, p.name || ' · ' || un.name || coalesce(' · ' || x.location, '') "
+                    f"FROM luxury_items x JOIN platforms p ON p.id = x.platform_id JOIN units un ON un.id = x.unit_id "
+                    f"WHERE x.{_IDS}",
     "people": f"SELECT id::text, full_name FROM people WHERE {_IDS}",
     "users": f"SELECT u.id::text, p.full_name || ' (' || u.username || ')' FROM users u "
              f"JOIN people p ON p.id = u.person_id WHERE u.{_IDS}",

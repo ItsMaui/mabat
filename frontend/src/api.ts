@@ -510,3 +510,17 @@ export interface AlertsResponse {
   now: string;
   alerts: Alert[];
 }
+
+export interface LuxuryItem {
+  id: string;
+  platform_id: string;
+  platform_name: string;
+  location: string | null;
+  unit_id: string;
+  unit_name: string;
+  sub_unit: string | null;
+  supernova_package_id: string | null;
+  supernova_package_code: string | null;
+  is_active: boolean;
+  updated_at: string;
+}

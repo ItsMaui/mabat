@@ -32,7 +32,7 @@ TABLES = [
     "handover_items", "handovers", "orders", "order_templates", "incident_updates", "incidents",
     "work_approvals", "work_outages", "work_sites", "works", "shift_constraints", "shift_assignments",
     "shifts", "shift_types", "shift_schemes", "approval_rules", "outage_types", "approvers",
-    "supernova_packages", "platforms",
+    "luxury_items", "supernova_packages", "platforms",
     "equipment", "equipment_types", "sites", "units", "users", "people", "audit_log",
 ]
 
@@ -51,6 +51,7 @@ SITES = ["אתר אלון", "אתר ברוש", "אתר גפן", "אתר דקל",
          "אתר תאנה", "אתר יסמין", "אתר כליל", "אתר לוטם", "אתר מורן", "אתר נרקיס", "אתר סחלב"]
 EQUIPMENT_TYPES = ["ממסר דמה", "מגבר דמה", "אנטנה דמה", "נתב דמה", "ספק כוח דמה"]
 PLATFORMS = ["פלטפורמת דמה א'", "פלטפורמת דמה ב'", "פלטפורמת דמה ג'"]
+LOCATIONS = ["מוצב דמה 1", "מוצב דמה 2", "מוצב דמה 3", "בסיס דמה צפון", "בסיס דמה מערב", "חפ\"ק דמה"]
 OUTAGE_TYPES = ["השבתת חשמל", "השבתת תמסורת", "השבתת קו", "השבתת אנטנה", "השבתת מיזוג"]
 SCHEMES = {
     "8-8-8": [("בוקר", time(8), time(16)), ("צהריים", time(16), time(0)), ("לילה", time(0), time(8))],
@@ -138,6 +139,15 @@ def seed(session: Session) -> None:
                                                              hours=rng.randint(0, 23))).replace(
                              minute=0, second=0, microsecond=0) if i % 3 == 0 else None,
                          "perm": i % 2 == 0, "on": i % 5 != 0, "g": fake_grid_ref() if i % 6 else None})
+
+    # --- luxury items (phase 2): some linked to a supernova package (its antenna) -----------
+    packages = list(session.scalars(text("SELECT id FROM supernova_packages ORDER BY package_code")))
+    for i in range(18):
+        session.execute(text("""INSERT INTO luxury_items (platform_id, location, unit_id, sub_unit, supernova_package_id)
+                                VALUES (:p, :l, :u, :su, :sn)"""),
+                        {"p": platforms[i % 3 if i < 9 else rng.randrange(3)], "l": rng.choice(LOCATIONS) if i % 5 else None,
+                         "u": rng.choice(units), "su": f"פלוגה {rng.choice('אבגד')}'" if i % 3 == 1 else None,
+                         "sn": packages[i // 3] if i % 3 == 0 else None})
 
     # --- approvers + rules -----------------------------------------------
     approvers = [ins(session, "INSERT INTO approvers (unit_id, contact_id) VALUES (:u, :c)", u=u, c=c)

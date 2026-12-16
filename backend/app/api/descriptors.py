@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 
 from app.crud import register_crud
 from app.errors import api_error
-from app.models import Approver, Equipment, EquipmentType, OutageType, Person, Platform, Site, SupernovaPackage, Unit
+from app.models import (Approver, Equipment, EquipmentType, LuxuryItem, OutageType, Person, Platform, Site,
+                        SupernovaPackage, Unit)
 from app.validation import GridRef, IsraelDateTime, Name, OptGridRef, OptText, ensure_active, partial
 
 router = APIRouter(tags=["descriptors"])
@@ -210,3 +211,36 @@ register_crud(router, path="/supernova-packages", model=SupernovaPackage, create
               update=partial(SupernovaIn, "SupernovaPatch"), out=_supernova_out, out_model=SupernovaOut,
               order_by=SupernovaPackage.package_code,
               validate=_check_refs({"platform_id": Platform, "unit_id": Unit, "origin_unit_id": Unit}))
+
+
+# --- luxury items (אמצעי יוקרה) ------------------------------------------------
+class LuxuryIn(BaseModel):
+    platform_id: uuid.UUID
+    location: OptText = None                        # מיקום
+    unit_id: uuid.UUID                              # אחריות
+    sub_unit: OptText = None                        # תת יחידה
+    supernova_package_id: uuid.UUID | None = None   # אנטנת סופרנובה (one item per package)
+
+
+class LuxuryOut(LuxuryIn):
+    id: uuid.UUID
+    platform_name: str
+    unit_name: str
+    supernova_package_code: str | None
+    is_active: bool
+    updated_at: datetime
+
+
+def _luxury_out(x: LuxuryItem) -> LuxuryOut:
+    return LuxuryOut(
+        id=x.id, platform_id=x.platform_id, platform_name=x.platform.name, location=x.location, unit_id=x.unit_id,
+        unit_name=x.unit.name, sub_unit=x.sub_unit, supernova_package_id=x.supernova_package_id,
+        supernova_package_code=x.supernova_package.package_code if x.supernova_package else None,
+        is_active=x.is_active, updated_at=x.updated_at)
+
+
+register_crud(router, path="/luxury-items", model=LuxuryItem, create=LuxuryIn,
+              update=partial(LuxuryIn, "LuxuryPatch"), out=_luxury_out, out_model=LuxuryOut,
+              order_by=LuxuryItem.created_at,
+              validate=_check_refs({"platform_id": Platform, "unit_id": Unit,
+                                    "supernova_package_id": SupernovaPackage}))
