@@ -51,6 +51,8 @@ SITES = ["אתר אלון", "אתר ברוש", "אתר גפן", "אתר דקל",
          "אתר תאנה", "אתר יסמין", "אתר כליל", "אתר לוטם", "אתר מורן", "אתר נרקיס", "אתר סחלב"]
 EQUIPMENT_TYPES = ["ממסר דמה", "מגבר דמה", "אנטנה דמה", "נתב דמה", "ספק כוח דמה"]
 PLATFORMS = ["פלטפורמת דמה א'", "פלטפורמת דמה ב'", "פלטפורמת דמה ג'"]
+HISTORY_WEEKS = 8   # past weeks of shifts
+HISTORY_DAYS = 90   # past days of incidents, works and equipment status changes (reports)
 LOCATIONS = ["מוצב דמה 1", "מוצב דמה 2", "מוצב דמה 3", "בסיס דמה צפון", "בסיס דמה מערב", "חפ\"ק דמה"]
 OUTAGE_TYPES = ["השבתת חשמל", "השבתת תמסורת", "השבתת קו", "השבתת אנטנה", "השבתת מיזוג"]
 SCHEMES = {
@@ -174,9 +176,10 @@ def seed(session: Session) -> None:
 
     # --- shifts: last week + this week + next week (Sunday-based) ---------
     today = datetime.now(TZ).date()
-    week_start = today - timedelta(days=(today.weekday() + 1) % 7) - timedelta(days=7)
+    # history for the reports: 8 weeks back, this week, next week (Sunday-based)
+    week_start = today - timedelta(days=(today.weekday() + 1) % 7) - timedelta(days=7 * HISTORY_WEEKS)
     rotation = itertools.cycle([p for p, _ in operators])
-    for d in range(21):
+    for d in range(7 * (HISTORY_WEEKS + 2)):
         day: date = week_start + timedelta(days=d)
         for tid, start, end in active_types:
             # the night that starts before the scheme's first shift ends this day (see DayRules)
@@ -278,6 +281,74 @@ def seed(session: Session) -> None:
             session.execute(text("""INSERT INTO incident_updates (incident_id, body, created_by, created_at)
                                     VALUES (:i, :b, :u, :t)"""),
                             {"i": iid, "b": body, "u": rng.choice(users), "t": now - timedelta(hours=n_ago)})
+
+    seed_history(session, sites, equipment, outages, executors, users)
+
+
+HISTORY_INCIDENTS = ["אין קליטה בממסר", "נפילת קו תמסורת", "תקלת הספק בכלי", "רעש בקו הרדיו", "ניתוק סיב",
+                     "התחממות בחדר הציוד", "נורית תקלה בנתב", "קליטה חלשה באתר", "הפסקת חשמל באתר"]
+
+
+def seed_history(session: Session, sites, equipment, outages, executors, users) -> None:
+    """Fake past activity for the reports: closed incidents, finished works with outages, equipment that went
+    down and came back (status changes written into the audit log at past times)."""
+    now = datetime.now(TZ)
+    hot = sites[:4]  # a few sites with more trouble, so the ranking says something
+
+    for _ in range(70):
+        opened = now - timedelta(days=rng.uniform(1, HISTORY_DAYS))
+        hours = min(rng.lognormvariate(2.3, 1.0), 200)  # median ~10 h, a long tail
+        closed = opened + timedelta(hours=hours)
+        if closed > now - timedelta(hours=1):
+            closed = now - timedelta(hours=1)
+        on_site = rng.random() < 0.8
+        session.execute(text("""INSERT INTO incidents (site_id, equipment_id, description, status, opened_at,
+                                                       closed_at, opened_by)
+                                VALUES (:s, :e, :d, 'closed', :o, :c, :u)"""),
+                        {"s": (rng.choice(hot) if rng.random() < 0.5 else rng.choice(sites)) if on_site else None,
+                         "e": None if on_site and rng.random() < 0.6 else rng.choice(equipment),
+                         "d": rng.choice(HISTORY_INCIDENTS), "o": opened, "c": closed, "u": rng.choice(users)})
+
+    today = now.date()
+    for i in range(28):
+        d_from = today - timedelta(days=rng.randint(2, HISTORY_DAYS))
+        days = rng.choice([1, 1, 1, 2])
+        status = "cancelled" if i % 9 == 4 else "done"
+        wid = ins(session, """INSERT INTO works (purpose, date_from, date_to, time_from, time_to, executor_id, status)
+                              VALUES (:p, :df, :dt, '08:00', '16:00', :e, :st)""",
+                  p=rng.choice(["תחזוקה שוטפת", "החלפת רכיב", "בדיקת קו", "שדרוג תוכנה", "החלפת מצברים"]),
+                  df=d_from, dt=d_from + timedelta(days=days - 1), e=rng.choice(executors), st=status)
+        session.execute(text("INSERT INTO work_sites (work_id, site_id) VALUES (:w, :s)"),
+                        {"w": wid, "s": rng.choice(sites)})
+        for _ in range(rng.choice([1, 1, 2])):
+            start = datetime.combine(d_from, time(rng.randint(8, 12)), TZ)
+            session.execute(text("""INSERT INTO work_outages (work_id, outage_type_id, starts_at, ends_at)
+                                    VALUES (:w, :o, :s, :e)"""),
+                            {"w": wid, "o": rng.choice(outages), "s": start,
+                             "e": start + timedelta(hours=rng.choice([1, 2, 2, 3, 4]))})
+        session.execute(text("""INSERT INTO work_approvals (work_id, approver_id, status, updated_at)
+                                SELECT work_id, approver_id, 'approved', now() FROM work_required_approvers
+                                WHERE work_id = :w"""), {"w": wid})
+
+    # equipment: created before the history window, then down / up periods; the ones down now went down last
+    session.execute(text("""UPDATE audit_log SET created_at = :t, changes = jsonb_set(changes, '{status}', '"up"')
+                            WHERE entity_type = 'equipment' AND action = 'insert'"""),
+                    {"t": now - timedelta(days=HISTORY_DAYS + 30)})
+    for eid, st in session.execute(text("SELECT id::text, status::text FROM equipment ORDER BY serial_number")).all():
+        events, t = [], now - timedelta(days=HISTORY_DAYS)
+        for _ in range(rng.choice([0, 1, 1, 2, 3])):
+            t += timedelta(days=rng.uniform(3, 25))
+            back = t + timedelta(hours=rng.uniform(1, 60))
+            if back > now - timedelta(days=4):
+                break
+            events += [(t, "up", "down"), (back, "down", "up")]
+            t = back
+        if st == "down":
+            events.append((now - timedelta(hours=rng.uniform(2, 80)), "up", "down"))
+        for at, old, new in events:
+            session.execute(text("""INSERT INTO audit_log (entity_type, entity_id, action, changes, created_at)
+                                    VALUES ('equipment', :e, 'update', CAST(:c AS jsonb), :t)"""),
+                            {"e": eid, "t": at, "c": json.dumps({"status": {"old": old, "new": new}})})
 
 
 def seed_handovers(session: Session) -> None:

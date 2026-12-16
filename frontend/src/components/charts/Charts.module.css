@@ -1,0 +1,193 @@
+/* Chart tokens: categorical slots validated (dataviz validator) on the app surfaces —
+   light #ffffff, dark #151933. Light slots 2-5 sit under 3:1: every chart ships a table view. */
+.root {
+  --s1: #3a46ad;
+  --s2: #f47230;
+  --s3: #00b894;
+  --s4: #f2a600;
+  --s5: #ee7fac;
+  --s6: #008a17;
+  --neutral: #8b92ad; /* "other" / cancelled */
+  --on-s4: #0b0b0b; /* label inside a yellow fill */
+  --grid: #e7e9f1;
+  --axis: #c3c8d8;
+  --ink: var(--mb-ink);
+  --ink-2: var(--mb-muted);
+  --surface: var(--mb-surface);
+}
+:global([data-mantine-color-scheme="dark"]) .root {
+  --s1: #717dd9;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+  --s5: #e24d8b;
+  --s6: #0aac23;
+  --on-s4: #ffffff;
+  --neutral: #5b6285;
+  --grid: #252a4a;
+  --axis: #343a62;
+}
+
+/* --- legend ------------------------------------------------------------------- */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.keyLine {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+}
+.keyRect {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* --- trend (lines) ------------------------------------------------------------ */
+.trend {
+  position: relative;
+  direction: ltr; /* time runs left to right */
+}
+.trend svg {
+  display: block;
+  overflow: visible;
+}
+.trend svg:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.tick {
+  font: 11px Rubik, sans-serif;
+  fill: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.tip {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  direction: rtl;
+  min-width: 140px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--mantine-color-default-border);
+  box-shadow: 0 4px 14px rgba(13, 16, 34, 0.14);
+  font-size: 13px;
+  color: var(--ink);
+  z-index: 2;
+}
+.tipTitle {
+  color: var(--ink-2);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.tipRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tipValue {
+  font: 600 14px/1.5 Rubik, sans-serif;
+  min-width: 2ch;
+}
+.tipName {
+  color: var(--ink-2);
+}
+
+/* --- ranked bars (horizontal, growing from the start side) --------------------- */
+.bars {
+  display: flex;
+  flex-direction: column;
+}
+.barRow {
+  display: grid;
+  grid-template-columns: minmax(100px, 200px) 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.barRow:hover,
+.barRow:focus-visible {
+  background: var(--mantine-color-default-hover);
+  outline: none;
+}
+.barLabel {
+  font-size: 13.5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.barSub {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.barTrack {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.bar {
+  height: 12px;
+  min-width: 2px;
+  background: var(--c, var(--s1));
+  /* square at the baseline (start), rounded data-end */
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+}
+.barValue {
+  font: 500 13px Rubik, sans-serif;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.more {
+  align-self: flex-start;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--mantine-color-anchor);
+}
+
+/* --- segmented bar (part to whole) ---------------------------------------------- */
+.segBar {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+}
+.seg {
+  display: flex;
+  align-items: center;
+  padding-inline: 8px;
+  border-radius: 4px;
+  background: var(--c);
+  color: #fff;
+  font: 500 13px Rubik, sans-serif;
+  min-width: 3px;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: default;
+}
+.seg[data-dark-text] {
+  color: var(--on-s4);
+}
+.seg:hover,
+.seg:focus-visible {
+  filter: brightness(1.08);
+  outline: none;
+}

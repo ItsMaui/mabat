@@ -524,3 +524,27 @@ export interface LuxuryItem {
   is_active: boolean;
   updated_at: string;
 }
+
+export interface ReportKpis {
+  incidents_opened: number;
+  incidents_closed: number;
+  median_close_hours: number | null;
+  open_at_end: number;
+  works: number;
+  works_done: number;
+  outage_hours: number;
+  availability: number | null;
+}
+export interface Report {
+  date_from: string;
+  date_to: string;
+  granularity: "day" | "week" | "month";
+  kpis: ReportKpis;
+  previous: ReportKpis;
+  incidents_series: { start: string; opened: number; closed: number }[];
+  incidents_by_site: { site_id: string | null; site_name: string | null; opened: number; still_open: number; median_hours: number | null }[];
+  works_by_status: Record<string, number>;
+  outages_by_type: { outage_type_id: string; name: string; outages: number; hours: number }[];
+  equipment: { equipment_id: string; label: string; unit_name: string; down_hours: number; downs: number; availability: number }[];
+  operators: { person_id: string; name: string; color: string | null; shifts: number; hours: number; nights: number }[];
+}

@@ -55,7 +55,7 @@ This document is the single source of truth for building the system. Companion f
 - Settings menu (admin): manage all descriptors, approval rules, shift types, order templates, users
 
 ### 2.2 Navigation
-Dashboard · עבודות · תקלות · פקודות · משמרות · חפיפה · מתארים · יומן עדכונים
+Dashboard · עבודות · תקלות · פקודות · משמרות · חפיפה · מתארים · מפה · דוחות · יומן עדכונים
 
 ---
 
@@ -350,6 +350,19 @@ A bell in the top bar with the number of alerts this user has not seen yet (red 
 **Implementation notes**
 - `GET /api/alerts` (any logged-in user; `backend/app/api/alerts.py: compute_alerts`), computed live from the data, nothing stored; thresholds are constants at the top of the file. Each alert: `id` = kind + severity + record (stable, so a change of severity is new), `entity_id` (an outage → its work), `title` / `detail` (data text), `at`. Critical first, then by `at`.
 - UI `components/AlertsMenu.tsx`, polled every 60 s. Seen ids live in the browser (`localStorage`, per username): closing the list or "סימון הכול כנקרא" marks what it showed.
+
+
+### 4.12 Reports (דוחות) — Phase 2 (implemented)
+Screen `/reports` (nav "דוחות", every role): trends over a date range — last 7 / 30 / 90 days, this month, or a custom range (up to 366 days).
+
+- KPI tiles, each against the previous range of the same length: incidents opened, median time to close, incidents open at the end, works done (of active), outage hours, equipment availability.
+- Charts, each with a table view and an Excel export: incidents opened / closed over time (by day up to 31 days, by week up to 120, else by month); incidents by site (opened, still open, median time to close); equipment with the most down time (links to the record); works by status (one segmented bar); outage hours by outage type; operator load (shifts, hours, nights).
+
+**Implementation notes**
+- `GET /api/reports?date_from&date_to` (`backend/app/api/reports.py`), computed live, nothing stored. Days are Israel calendar days; 422 `range_order` / `range_too_long` (`max`).
+- Incidents: opened / closed by `opened_at` / `closed_at` in the range. Works: overlapping the range (`works` KPI excludes cancelled). Outages: of approved / in-progress / done works, hours clipped to the range. Equipment availability = 1 − down time / observed time, from the status changes in `audit_log` (observed from the range start or the equipment's creation until the range end or now); the KPI is the mean over active equipment. Operators: shifts starting in the range; a night covers 03:00 (`scheduling.is_night`).
+- Charts are small in-house SVG / HTML components (`frontend/src/components/charts/`: `TrendChart`, `RankBars`, `SegmentBar`, `Legend`), no chart library. Series palette validated for colour-blind separation, light and dark (`Charts.module.css`).
+- Seed: 90 days of fake history (closed incidents, past works with outages and approvals, equipment status changes backdated in `audit_log`, 8 weeks of past shifts), so the screen has data to show.
 
 ---
 
