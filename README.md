@@ -111,10 +111,10 @@ docker-compose.yml
 ברשת הצה"לית המערכת רצה על שרת Windows, בלי Docker. החבילה נבנית ברשת הפתוחה:
 
 ```bash
-python deploy/windows/build_bundle.py
+./deploy/windows/build.sh
 ```
 
-התוצאה נמצאת ב־`deploy/windows/build/MABAT`. החבילה כוללת את מתקיני Python ו־PostgreSQL, את הספריות, את המערכת ואת סקריפט ההתקנה, ועומדת במגבלות ההלבנה: כ־190 קבצים ו־530 MB, כשהמגבלות הן 1,000 קבצים ו־10 GB. הוראות ההתקנה בשרת נמצאות ב־[`deploy/windows/INSTALL.md`](deploy/windows/INSTALL.md).
+התוצאה נמצאת ב־`deploy/windows/build/MABAT`, וגם כקובץ אחד, `MABAT.zip`, להורדה. החבילה כוללת את מתקיני Python ו־PostgreSQL, את הספריות, את המערכת ואת סקריפט ההתקנה, ועומדת במגבלות ההלבנה: כ־190 קבצים ו־530 MB, כשהמגבלות הן 1,000 קבצים ו־10 GB. הוראות ההתקנה בשרת נמצאות ב־[`deploy/windows/INSTALL.md`](deploy/windows/INSTALL.md).
 
 כל הנכסים (פונטים, אייקונים, ספריות) נארזים בתוך החבילה, ואין קריאות ל־CDN או לאינטרנט.
 

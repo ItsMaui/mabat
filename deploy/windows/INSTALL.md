@@ -80,9 +80,9 @@ powershell -ExecutionPolicy Bypass -File C:\MABAT\uninstall.ps1
 החבילה נבנית מהמאגר, על Linux עם אינטרנט (למשל ב־Codespace):
 
 ```bash
-python deploy/windows/build_bundle.py
+./deploy/windows/build.sh
 ```
 
-התוצאה נוצרת ב־`deploy/windows/build/MABAT`. הבנייה נכשלת אם החבילה עוברת 1,000 קבצים או 10 GB, מגבלות ההלבנה. אם בשרת כבר יש Python 3.12 ו־PostgreSQL 16, אפשר לבנות בלי המתקינים עם `--no-installers`.
+הבנייה רצה בתוך Docker, כך שלא צריך להתקין Node או pip. התוצאה נוצרת ב־`deploy/windows/build/MABAT`, וגם כקובץ `MABAT.zip`. הבנייה נכשלת אם החבילה עוברת 1,000 קבצים או 10 GB, מגבלות ההלבנה. אם בשרת כבר יש Python 3.12 ו־PostgreSQL 16, אפשר לבנות בלי המתקינים עם `--no-installers`.
 
 לפני בנייה שמשנה ספריות, בודקים שהקיצוץ לא הוריד משהו נחוץ: `verify_trim.py` מריץ את כל הבדיקות מול אותן ספריות אחרי קיצוץ (ראו התיעוד בראש הקובץ).

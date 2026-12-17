@@ -492,7 +492,7 @@ The operations center uses מבט for a full week for works, incidents, shifts a
 
 A one-time, offline install (no Docker, no internet). The software transfer (הלבנה) counts every file, archives opened, and allows **1,000 files and 10 GB**; it scans formats strictly, so the bundle holds plain sources, official signed installers and the libraries' own builds — no self-made executables, no nested archives.
 
-**Build** (Linux with internet, e.g. the Codespace): `python deploy/windows/build_bundle.py` → `deploy/windows/build/MABAT/` (gitignored), ~190 files, ~530 MB; fails over the limits; `MANIFEST.txt` = SHA-256 of every file.
+**Build** (Linux with internet, e.g. the Codespace): `./deploy/windows/build.sh` (Docker only: node:22 for the frontend, python:3.12 for `build_bundle.py`) → `deploy/windows/build/MABAT/` + `MABAT.zip` (gitignored), ~190 files, ~530 MB; fails over the limits; `MANIFEST.txt` = SHA-256 of every file.
 
 | Part | What |
 |---|---|
