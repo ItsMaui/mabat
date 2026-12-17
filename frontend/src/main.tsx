@@ -1,11 +1,5 @@
 // Fonts are bundled (offline network, spec §0.2): Rubik for headings and numbers, Assistant for text.
-import "@fontsource/assistant/400.css";
-import "@fontsource/assistant/600.css";
-import "@fontsource/assistant/700.css";
-import "@fontsource/rubik/400.css";
-import "@fontsource/rubik/500.css";
-import "@fontsource/rubik/600.css";
-import "@fontsource/rubik/700.css";
+import "./fonts.css";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
 import "@mantine/dates/styles.css";

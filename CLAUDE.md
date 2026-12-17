@@ -28,7 +28,7 @@ This document is the single source of truth for building the system. Companion f
 | UI | Mantine 7 (native RTL via `DirectionProvider`), Tabler icons, Rubik (headings, numbers) + Assistant (text) from `@fontsource` (bundled) | No Tailwind — Mantine covers styling; CSS modules for the rest |
 | Auth | Personal user per person, username + password (bcrypt), JWT in httpOnly cookie | Must work offline, no SSO dependency |
 | PDF export | Browser print CSS first (no system deps); WeasyPrint only if needed | |
-| Deploy | Docker Compose (db + api + web/nginx) | Easy to move into closed network (`docker save`/`load`) |
+| Deploy | IDF network: Windows Server, no Docker — an offline bundle (`deploy/windows`, section 9). Development / demo: Docker Compose (db + api + web/nginx) | The network's software transfer allows 1,000 files / 10 GB |
 
 **Conventions**
 - `db/schema.sql` is the readable DDL reference; migration `0001` applies it verbatim. Later DB changes = new Alembic migration **and** update `schema.sql`.
@@ -310,7 +310,7 @@ Aggregate all system data into a formatted `.pptx` from a fixed template (`pytho
 
 **Implementation notes**
 - `GET /api/daily-order?day=YYYY-MM-DD&classification=…` (any logged-in user) returns the deck, built on the fly from live data (`backend/app/daily_order.py`; nothing stored). Screen: "פקודת יום" on the orders list (day: today / tomorrow / any; with several active order templates, which one gives the logos; classification from that template's banner options, required when it has them).
-- Fixed design in code, 16:9, the app's night/sun palette, font Arial (present on every office machine): a title slide (the order template's two logos, the day, figures: operators on shift, works, outages, open incidents, equipment down) then one section each — the day's shifts (by `DayRules` day), works active that day (sites + climbing, daily hours, executor, status, approvals), outages overlapping the day, open incidents (age, status), equipment `down` (since, from `audit_log`). Long tables continue on more slides ("(המשך)"); an empty section says so. Classification at the top and bottom of every slide, page numbers in the footer.
+- Fixed design in code, 16:9, the app's night/sun palette, font Arial (present on every office machine): a title slide (the order template's two logos — a WEBP logo is converted to PNG, PowerPoint has no WEBP — the day, figures: operators on shift, works, outages, open incidents, equipment down) then one section each — the day's shifts (by `DayRules` day), works active that day (sites + climbing, daily hours, executor, status, approvals), outages overlapping the day, open incidents (age, status), equipment `down` (since, from `audit_log`). Long tables continue on more slides ("(המשך)"); an empty section says so. Classification at the top and bottom of every slide, page numbers in the footer.
 - RTL: python-pptx has no switch — paragraphs get `rtl="1"`, runs `lang="he-IL"` + a complex-script font, tables `rtl="1"`; numbers, times and ranges are wrapped in LRE…PDF so they read left to right.
 - The document's Hebrew text lives in `app/daily_order.py: T` (server-generated document; UI strings stay in `he.ts`).
 
@@ -484,4 +484,26 @@ The operations center uses מבט for a full week for works, incidents, shifts a
 - [ ] **Order template:** exact fields. MVP ships a general template, editable in settings.
 - [x] **Grid reference format:** ITM (רשת ישראל החדשה) 6+6 digits; map tiles from a tile server on the IDF network.
 - [x] **אמצעי יוקרה:** platform, location, responsible unit, sub-unit, supernova antenna (section 3.8).
-- [ ] **Deployment target** on the IDF network: OS, Docker availability, who approves (אבט"מ).
+- [x] **Deployment target:** Windows Server, no Docker; one-time offline install through the network's software transfer (≤ 1,000 files counted inside archives, ≤ 10 GB). Section 9.
+
+---
+
+## 9. Deployment — Windows server on the IDF network
+
+A one-time, offline install (no Docker, no internet). The software transfer (הלבנה) counts every file, archives opened, and allows **1,000 files and 10 GB**; it scans formats strictly, so the bundle holds plain sources, official signed installers and the libraries' own builds — no self-made executables, no nested archives.
+
+**Build** (Linux with internet, e.g. the Codespace): `python deploy/windows/build_bundle.py` → `deploy/windows/build/MABAT/` (gitignored), ~190 files, ~530 MB; fails over the limits; `MANIFEST.txt` = SHA-256 of every file.
+
+| Part | What |
+|---|---|
+| `installers/` | python.org Python 3.12.10 (last 3.12 with Windows installers; the wheels are cp312) and EnterpriseDB PostgreSQL 16 (`--no-installers` when the server has them) |
+| `lib/` | `deploy/windows/requirements-windows.txt` (everything pinned, `--no-deps`) as win_amd64 wheels, trimmed by `trim_site.py`: no pandas (OR-Tools imports it for helpers MABAT does not use; `pandas_stub/pandas.py` stands in), tests, stubs, headers, unused extension modules, tzdata only Asia/Jerusalem + UTC |
+| `lib/python-sources.txt` | every `.py` of the libraries in one UTF-8 text file (`libpack.py`): ~1,100 sources → 1 file. A meta-path finder imports from it with `__file__` = the real path, so data and `.pyd` files on disk next to it still load |
+| `backend/`, `db/`, `web/` | the app, migrations, `schema.sql`, the built frontend (fonts: Hebrew + Latin woff2 only, `frontend/src/fonts.css`) |
+| `launch.py` | entry point: installs the finder, runs `app.serve`; restarts it after a failure (e.g. PostgreSQL not up yet at boot) |
+| `install.ps1` | checks `MANIFEST.txt`, copies to `C:\MABAT`, installs Python (private, not on PATH) and PostgreSQL (service, localhost only), creates role + database, writes `.env` (random secrets, Administrators only), creates the tables and `admin` (`app.serve --create-admin`, base data from `app/bootstrap.py`), registers the Scheduled Task `MABAT` (SYSTEM, at startup) and a firewall rule |
+
+**Serving without nginx:** `python -m app.serve` (`backend/app/serve.py`) migrates, then runs uvicorn (one worker; the scheduler thread lives in the process). With `STATIC_DIR` the API serves the frontend too (`app/static.py`, same rules as `nginx.conf`). Settings: `HOST`, `PORT`, `STATIC_DIR`, `SSL_CERTFILE` / `SSL_KEYFILE` (HTTPS), `LOG_DIR` (rotating `mabat.log`).
+
+**Checks:** `deploy/windows/verify_trim.py` trims and packs a Linux site with the same rules and runs the whole test suite against it alone (`python -S`); `tests/test_deploy.py` covers `static.py`, `libpack` and the trim rules. Not testable here: the PowerShell installer on a real Windows (syntax-checked with pwsh only).
+

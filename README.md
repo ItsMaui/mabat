@@ -102,12 +102,21 @@ backend/             FastAPI + SQLAlchemy + Alembic
 frontend/            React + Vite + Mantine (RTL)
   src/he.ts          כל המחרוזות בעברית
   public/assets/logos/  לוגואים זמניים, להחליף בקבצים האמיתיים
+deploy/windows/       חבילת ההתקנה לשרת Windows ברשת הסגורה (INSTALL.md)
 docker-compose.yml
 ```
 
-## העברה לרשת סגורה
+## העברה לרשת סגורה (שרת Windows)
 
-כל הנכסים (פונטים, אייקונים, ספריות) נארזים בתוך הבנייה, ואין קריאות ל־CDN או לאינטרנט. כדי להעביר את המערכת בונים את האימג'ים ברשת הפתוחה, שומרים אותם עם `docker save` וטוענים ברשת הסגורה עם `docker load`. ברשת הסגורה מגדירים `MABAT_AUTO_SEED=false` ו־`JWT_SECRET` חזק בקובץ `.env`.
+ברשת הצה"לית המערכת רצה על שרת Windows, בלי Docker. החבילה נבנית ברשת הפתוחה:
+
+```bash
+python deploy/windows/build_bundle.py
+```
+
+התוצאה נמצאת ב־`deploy/windows/build/MABAT`. החבילה כוללת את מתקיני Python ו־PostgreSQL, את הספריות, את המערכת ואת סקריפט ההתקנה, ועומדת במגבלות ההלבנה: כ־190 קבצים ו־530 MB, כשהמגבלות הן 1,000 קבצים ו־10 GB. הוראות ההתקנה בשרת נמצאות ב־[`deploy/windows/INSTALL.md`](deploy/windows/INSTALL.md).
+
+כל הנכסים (פונטים, אייקונים, ספריות) נארזים בתוך החבילה, ואין קריאות ל־CDN או לאינטרנט.
 
 ## גיבויים
 

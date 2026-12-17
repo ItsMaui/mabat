@@ -5,7 +5,8 @@ from sqlalchemy import create_engine
 
 from app.config import settings
 
-if context.config.config_file_name:
+# app.serve keeps its own logging (log files) and turns this off
+if context.config.config_file_name and context.config.attributes.get("configure_logger", True):
     fileConfig(context.config.config_file_name)
 
 

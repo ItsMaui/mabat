@@ -55,3 +55,25 @@ def test_daily_order_paginates_and_empty_day(client):
     assert sum(s.count("תקלת בדיקה") for s in inc) == 30
     assert any("אין משמרות ליום זה" in s for s in slides)
     assert client.get("/api/daily-order?classification=" + "x" * 41).status_code == 422
+
+
+def _image(fmt: str) -> bytes:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 20), "red").save(buf, fmt)
+    return buf.getvalue()
+
+
+def test_daily_order_logos(client, conn):
+    # a WEBP logo is accepted by the upload, so the deck must take it too (PowerPoint has no WEBP)
+    login(client, "admin")
+    conn.exec_driver_sql("UPDATE order_templates SET schema = schema - 'logos'")
+    t = next(t for t in client.get("/api/order-templates").json() if t["is_active"])
+    for side, name, fmt, mime in (("right", "a.webp", "WEBP", "image/webp"), ("left", "a.png", "PNG", "image/png")):
+        r = client.post(f"/api/order-templates/{t['id']}/logos/{side}", files={"file": (name, _image(fmt), mime)})
+        assert r.status_code == 200, r.text
+    r = client.get("/api/daily-order", params={"template_id": t["id"]})
+    assert r.status_code == 200, r.text
+    first = Presentation(io.BytesIO(r.content)).slides[0]
+    assert sum(1 for sh in first.shapes if sh.shape_type == 13) == 2  # MSO_SHAPE_TYPE.PICTURE

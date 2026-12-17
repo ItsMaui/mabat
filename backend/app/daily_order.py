@@ -262,6 +262,19 @@ def _text(slide, x, y, w, h, value: str, size: float, color: RGBColor, bold=Fals
     return box
 
 
+def _picture(path):
+    """PowerPoint takes PNG / JPEG / GIF / BMP / TIFF; a WEBP logo (allowed by the upload) becomes PNG."""
+    if Path(path).suffix.lower() != ".webp":
+        return str(path)
+    from PIL import Image
+
+    buf = io.BytesIO()
+    with Image.open(path) as im:
+        im.save(buf, "PNG")
+    buf.seek(0)
+    return buf
+
+
 def _rect(slide, x, y, w, h, fill: RGBColor, shape=MSO_SHAPE.RECTANGLE):
     r = slide.shapes.add_shape(shape, x, y, w, h)
     r.fill.solid()
@@ -344,7 +357,7 @@ class Deck:
             path = d.logos.get(side)
             if path:
                 _rect(s, x, Inches(0.55), Inches(1.35), Inches(1.35), WHITE, MSO_SHAPE.ROUNDED_RECTANGLE)
-                s.shapes.add_picture(str(path), x + Inches(0.12), Inches(0.67), Inches(1.11), Inches(1.11))
+                s.shapes.add_picture(_picture(path), x + Inches(0.12), Inches(0.67), Inches(1.11), Inches(1.11))
         _text(s, MARGIN, Inches(1.95), W - 2 * MARGIN, Inches(1.1), T["title"], 54, SKY_INK, True, PP_ALIGN.CENTER)
         _text(s, MARGIN, Inches(3.05), W - 2 * MARGIN, Inches(0.6), self.day_label, 26, SUN_INK, True,
               PP_ALIGN.CENTER)

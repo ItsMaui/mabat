@@ -58,3 +58,8 @@ def health() -> dict:
 
 app.include_router(api)
 errors.install(app)
+
+if settings.static_dir:  # no nginx (the Windows server): the API serves the built frontend too
+    from app.static import mount_frontend
+
+    mount_frontend(app, settings.static_dir)

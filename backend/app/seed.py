@@ -23,6 +23,7 @@ from app.db import SessionLocal
 from app.models import User
 from app.orders import GENERAL_TEMPLATE
 from app.validation import OPERATOR_COLORS
+from app.bootstrap import SCHEMES, create_base
 from app.security import hash_password
 from app.shifts import shift_bounds
 
@@ -67,11 +68,6 @@ CONTACTS = [
     ("קו פנימי חמ\"ל", None, False, True, None),
 ]
 OUTAGE_TYPES = ["השבתת חשמל", "השבתת תמסורת", "השבתת קו", "השבתת אנטנה", "השבתת מיזוג"]
-SCHEMES = {
-    "8-8-8": [("בוקר", time(8), time(16)), ("צהריים", time(16), time(0)), ("לילה", time(0), time(8))],
-    "12-12": [("בוקר", time(8), time(20)), ("לילה", time(20), time(8))],
-    "12-8-8": [("בוקר", time(9), time(17)), ("צהריים", time(13), time(21)), ("לילה", time(21), time(9))],
-}
 ACTIVE_SCHEME = "8-8-8"  # the seeded weeks use this one; all schemes are available
 
 
@@ -477,20 +473,9 @@ def seed_orders(session: Session) -> None:
 
 
 def seed_admin_only(session: Session) -> None:
-    """An empty system: only the admin user (and its person), plus the definitions the system needs to work:
-    the three shift schemes (spec 4.4) and the general order template. No units, sites, people or history."""
-    admin_pid = ins(session, """INSERT INTO people (category, full_name, rank, phone, personal_number, service)
-                                VALUES ('other', 'מנהל מערכת', 'רס"ן', '050-0000000', '7000000', 'regular')""")
-    session.execute(text("""INSERT INTO users (person_id, username, password_hash, role)
-                            VALUES (:p, 'admin', :h, 'admin')"""), {"p": admin_pid, "h": hash_password(DEV_PASSWORD)})
-    for scheme, types in SCHEMES.items():
-        sid = ins(session, "INSERT INTO shift_schemes (name) VALUES (:n)", n=scheme)
-        for order, (name, start, end) in enumerate(types):
-            session.execute(text("""INSERT INTO shift_types (scheme_id, name, start_time, end_time, sort_order)
-                                    VALUES (:s, :n, :st, :en, :o)"""),
-                            {"s": sid, "n": name, "st": start, "en": end, "o": order})
-    session.execute(text("INSERT INTO order_templates (name, schema) VALUES (:n, CAST(:s AS jsonb))"),
-                    {"n": "פקודה כללית", "s": json.dumps(GENERAL_TEMPLATE, ensure_ascii=False)})
+    """An empty system: only the admin user (password DEV_PASSWORD), the shift schemes and the general order
+    template (app/bootstrap.py). No units, sites, people or history."""
+    create_base(session, DEV_PASSWORD)
 
 
 def main() -> None:

@@ -1,0 +1,39 @@
+# The Windows bundle's libraries, every one pinned (installed with --no-deps): backend/requirements.txt and
+# its dependencies, as verified by verify_trim.py. Differences from backend/requirements.txt:
+#   - uvicorn without [standard]: uvloop has no Windows build, and the extras are optional;
+#   - no pandas / python-dateutil: OR-Tools imports pandas only for helpers MABAT does not use, and the
+#     bundle has a stand-in (pandas_stub/pandas.py) - the real one is ~1,800 files.
+fastapi==0.115.6
+starlette==0.41.3
+uvicorn==0.34.0
+click==8.5.1
+colorama==0.4.6
+h11==0.16.0
+anyio==4.16.0
+idna==3.22
+sqlalchemy==2.0.36
+psycopg==3.2.3
+psycopg-binary==3.2.3
+alembic==1.14.0
+mako==1.4.3
+markupsafe==3.0.4
+pydantic==2.14.4
+pydantic-core==2.50.5
+pydantic-settings==2.7.1
+python-dotenv==1.2.4
+annotated-types==0.8.0
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+bcrypt==4.2.1
+pyjwt==2.10.1
+tzdata==2024.2
+python-multipart==0.0.20
+ortools==9.12.4544
+numpy==2.5.5
+protobuf==5.29.6
+absl-py==2.5.1
+immutabledict==4.3.1
+python-pptx==1.0.2
+lxml==6.2.1
+pillow==13.0.0
+xlsxwriter==3.3.6
